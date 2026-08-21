@@ -2,10 +2,10 @@
     <a href="https://pypi.python.org/pypi/chatserve">
         <img src="https://img.shields.io/pypi/v/chatserve.svg" alt="PyPI version" />
     </a>
-    <a href="https://github.com/OWNER/REPO/actions/workflows/ci.yml">
-        <img src="https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg" alt="Tests" />
+    <a href="https://github.com/ChatArch/ChatServe/actions/workflows/ci.yml">
+        <img src="https://github.com/ChatArch/ChatServe/actions/workflows/ci.yml/badge.svg" alt="Tests" />
     </a>
-    <a href="https://OWNER.github.io/REPO">
+    <a href="https://arch.gh.wzhecnu.cn/ChatServe/">
         <img src="https://img.shields.io/badge/docs-mkdocs-blue.svg" alt="Documentation" />
     </a>
 </div>
@@ -15,26 +15,50 @@
 [English](README.en.md) | [简体中文](README.md)
 </div>
 
-# chatserve
+# ChatServe
 
-chatserve package
+ChatServe 命令行包。
 
 ## 快速开始
 
 ```bash
-pip install -e ".[dev]"
+pip install chatserve
+chatserve --version
+chatserve --tree
+chatserve --tree-brief
 chatserve hello ChatArch
+```
+
+开发检验：
+
+```bash
+pip install -e ".[dev,docs]"
 python -m pytest -q
 python -m build
+mkdocs build --strict
 ```
+
+## CLI 树
+
+ChatServe 使用 `chatstyle.add_tree_option()` 从真实注册的 Click 命令生成完整和简明视图：
+
+```text
+chatserve
+├── --help  # Show this message and exit.
+├── --version  # Show the version and exit.
+├── --tree  # Print the registered CLI tree and exit.
+├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.
+└── hello [NAME] [--interactive]  # Print a greeting; text output only, with no persistent side effects.
+```
+
+`--tree-brief` 保留相同节点和说明，但省略 `hello` 的参数签名。完整的两个视图见[命令树文档](docs/cli-tree.md)。
 
 ## CLI 规范
 
-这个模板默认依赖 `chatstyle>=0.1.0` 和 `chatenv>=0.1.1`，新的命令应优先使用：
-
-- `CommandSchema` / `CommandField` 描述输入。
-- `add_interactive_option()` 提供统一 `-i/-I`。
-- `resolve_command_inputs()` 统一缺参补问、默认值、TTY 与校验。
+- 公共根命令固定为 `chatserve`，并暴露 `--version`、`--tree` 和 `--tree-brief`。
+- Click 命令树由 `chatstyle>=0.2.0,<0.3.0` 的注册表渲染器生成，不维护包内树渲染器。
+- `hello` 使用 `CommandSchema`、`add_interactive_option()` 与 `resolve_command_inputs()`；`-I` 可禁用缺参提示。
+- 问候语生成逻辑可通过 `chatserve.operations.format_greeting()` 直接复用。
 
 ## 目录结构
 

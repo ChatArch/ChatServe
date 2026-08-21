@@ -5,11 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "chatserve"
 dynamic = ["version"]
-description = "chatserve package"
+description = "ChatServe command-line package."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
-dependencies = ["click>=8.0", "chatstyle>=0.1.0", "chatenv>=0.1.1"]
+dependencies = [
+    "click>=8.0,<9.0",
+    "chatstyle>=0.2.0,<0.3.0",
+]
 authors = [{name = "ChatArch", email = "1073853456@qq.com"}]
 keywords = ["chatserve", "chatarch", "cli"]
 classifiers = [
@@ -17,12 +20,26 @@ classifiers = [
     "Operating System :: OS Independent",
 ]
 
+[project.urls]
+Homepage = "https://github.com/ChatArch/ChatServe"
+Repository = "https://github.com/ChatArch/ChatServe"
+Documentation = "https://arch.gh.wzhecnu.cn/ChatServe/"
+
 [project.scripts]
 chatserve = "chatserve.cli:main"
 
 [project.optional-dependencies]
-dev = ["build", "pytest", "twine"]
-docs = ["mkdocs>=1.4.0", "mkdocs-material>=9.0.0", "mike>=2.0.0"]
+dev = [
+    "build>=1.2,<2.0",
+    "pytest>=8.0,<9.0",
+    "twine>=5.0,<7.0",
+]
+docs = [
+    "mkdocs>=1.6,<2.0",
+    "mkdocs-material>=9.5,<9.7",
+    "mkdocs-static-i18n>=1.2,<2.0",
+    "mike>=2.0,<3.0",
+]
 
 [tool.setuptools.dynamic]
 version = {attr = "chatserve.__version__"}

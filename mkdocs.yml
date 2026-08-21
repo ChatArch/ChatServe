@@ -1,9 +1,46 @@
-site_name: chatserve 文档
-site_url: https://OWNER.github.io/REPO
-repo_url: https://github.com/OWNER/REPO
+site_name: ChatServe 文档
+site_url: https://arch.gh.wzhecnu.cn/ChatServe/
+repo_url: https://github.com/ChatArch/ChatServe
+repo_name: ChatArch/ChatServe
+edit_uri: edit/master/docs/
 theme:
   name: material
   language: zh
+  features:
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - content.code.copy
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: zh
+          default: true
+          name: 中文
+          build: true
+          site_name: ChatServe 文档
+        - locale: en
+          name: English
+          build: true
+          site_name: ChatServe Documentation
+          nav_translations:
+            首页: Home
+            命令与接口: Commands and APIs
+            CLI 树: CLI Tree
+extra:
+  alternate:
+    - name: 中文
+      link: /ChatServe/
+      lang: zh
+    - name: English
+      link: /ChatServe/en/
+      lang: en
 nav:
   - 首页: index.md
-  - English: index.en.md
+  - 命令与接口:
+      - CLI 树: cli-tree.md

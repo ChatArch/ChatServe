@@ -5,9 +5,13 @@ from chatstyle import (
     CommandField,
     CommandSchema,
     add_interactive_option,
+    add_tree_option,
     render_success,
     resolve_command_inputs,
 )
+
+from chatserve import __version__
+from chatserve.operations import format_greeting
 
 
 HELLO_SCHEMA = CommandSchema(
@@ -16,7 +20,9 @@ HELLO_SCHEMA = CommandSchema(
 )
 
 
-@click.group()
+@click.group(name="chatserve")
+@click.version_option(__version__, prog_name="chatserve")
+@add_tree_option(renderer_options={"root_name": "chatserve"})
 def main() -> None:
     """chatserve command line interface."""
 
@@ -25,7 +31,7 @@ def main() -> None:
 @click.argument("name", required=False)
 @add_interactive_option
 def hello(name: str | None, interactive: bool | None) -> None:
-    """Print a greeting with ChatStyle-backed input resolution."""
+    """Print a greeting; text output only, with no persistent side effects."""
 
     values = resolve_command_inputs(
         schema=HELLO_SCHEMA,
@@ -33,7 +39,7 @@ def hello(name: str | None, interactive: bool | None) -> None:
         interactive=interactive,
         usage="Usage: chatserve hello [NAME]",
     )
-    render_success(f"Hello, {values['name']}!")
+    render_success(format_greeting(str(values["name"])))
 
 
 if __name__ == "__main__":
