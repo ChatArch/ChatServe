@@ -1,5 +1,9 @@
 from pathlib import Path
-import tomllib
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # pragma: no cover - exercised on Python 3.10
+    import tomli as tomllib
 
 from click.testing import CliRunner
 
@@ -23,6 +27,10 @@ def test_package_metadata_uses_current_bounded_runtime():
         "chatstyle>=0.2.0,<0.3.0",
     }
     assert all(not dependency.startswith("chatenv") for dependency in project["dependencies"])
+    assert (
+        "tomli>=2.0,<3.0; python_version < '3.11'"
+        in project["optional-dependencies"]["dev"]
+    )
     assert project["urls"] == {
         "Homepage": "https://github.com/ChatArch/ChatServe",
         "Repository": "https://github.com/ChatArch/ChatServe",

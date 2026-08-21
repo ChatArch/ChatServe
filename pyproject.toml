@@ -32,6 +32,7 @@ chatserve = "chatserve.cli:main"
 dev = [
     "build>=1.2,<2.0",
     "pytest>=8.0,<9.0",
+    "tomli>=2.0,<3.0; python_version < '3.11'",
     "twine>=5.0,<7.0",
 ]
 docs = [
