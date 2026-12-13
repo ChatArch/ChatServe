@@ -17,12 +17,16 @@
 
 # ChatServe
 
-ChatServe command-line package.
+ChatServe manages registered services with task cards, log views, lifecycle controls, placement changes for stopped tasks and a separate ChatGlance server dashboard.
+
+[Configuration and Web setup](docs/index.en.md) · [CLI tree](docs/cli-tree.en.md)
+
+Install this checkout with `pip install .`. Register nodes, verify them with `chatserve status`, then run `chatserve web`.
 
 ## Quick Start
 
 ```bash
-pip install chatserve
+pip install .
 chatserve --version
 chatserve --tree
 chatserve --tree-brief
@@ -48,10 +52,12 @@ chatserve
 ├── --version  # Show the version and exit.
 ├── --tree  # Print the registered CLI tree and exit.
 ├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.
-└── hello [NAME] [--interactive]  # Print a greeting; text output only, with no persistent side effects.
+├── hello [NAME] [--interactive]  # Print a greeting; text output only, with no persistent side effects.
+├── status [--home HOME]  # Read registered service states as JSON.
+└── web [--home HOME] [--port PORT]  # Serve the registered fleet console on loopback.
 ```
 
-`--tree-brief` preserves the nodes and descriptions while omitting the `hello` signature. See the [CLI tree documentation](docs/cli-tree.en.md) for both views.
+`--tree-brief` preserves the nodes and descriptions while omitting argument signatures. See the [CLI tree documentation](docs/cli-tree.en.md) for both views.
 
 ## CLI Contract
 

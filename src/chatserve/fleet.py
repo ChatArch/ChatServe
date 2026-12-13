@@ -1,0 +1,209 @@
+"""Map stable task IDs to registered node entries. No browser-supplied commands."""
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import subprocess
+import threading
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+
+NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}")
+ACTIONS = {"start", "stop", "restart", "logs"}
+
+
+class Refused(Exception):
+    """A bounded error suitable for an authenticated operator."""
+
+
+@dataclass(frozen=True)
+class Node:
+    host: str
+    user: str
+    port: int
+    key: str
+
+    def __post_init__(self):
+        if (not NAME.fullmatch(self.host) or not NAME.fullmatch(self.user)
+                or type(self.port) is not int or not 0 < self.port < 65536
+                or not NAME.fullmatch(self.key)):
+            raise ValueError("Invalid node registration")
+
+
+def remote(directory, node: Node, payload):
+    args = ["ssh", "-F", "/dev/null", "-T", "-o", "BatchMode=yes", "-o", "IdentitiesOnly=yes",
+            "-o", "IdentityAgent=none", "-o", "ConnectTimeout=5", "-o", "StrictHostKeyChecking=yes",
+            "-o", "ClearAllForwardings=yes", "-i", str(directory / "keys" / node.key),
+            "-p", str(node.port), "-l", node.user, node.host, "chatserve"]
+    try:
+        run = subprocess.run(args, input=(json.dumps(payload) + "\n").encode(),
+                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                             timeout=14 if payload["action"] in ("list", "logs") else 95)
+        if len(run.stdout) > 512 * 1024:
+            raise Refused("节点响应过大")
+        reply = json.loads(run.stdout)
+        if not isinstance(reply, dict) or not isinstance(reply.get("ok"), bool):
+            raise ValueError
+        if not reply["ok"]:
+            raise Refused(str(reply.get("error", "节点拒绝该操作"))[:500])
+        if run.returncode:
+            raise ValueError
+        return reply
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        raise Refused("未收到节点的有效响应，请刷新状态再决定是否重试") from None
+
+
+class Fleet:
+    def __init__(self, directory: Path, registry: dict, transport=remote):
+        self.directory = directory
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.transport = transport
+        self.nodes = {host: Node(**data) for host, data in registry["nodes"].items()}
+        self.tasks = registry["tasks"]
+        if not 1 <= len(self.nodes) <= 16 or not self.tasks:
+            raise ValueError("Register 1–16 nodes and at least one task")
+        assigned = set()
+        for key, task in self.tasks.items():
+            targets = task["targets"]
+            if not NAME.fullmatch(key) or task["default"] not in targets or not task["name"]:
+                raise ValueError("Invalid task")
+            if not set(task["actions"]) <= ACTIONS:
+                raise ValueError("Invalid actions")
+            for host, binding in targets.items():
+                pair = (binding["node"], binding["id"])
+                if (pair[0] not in self.nodes or not NAME.fullmatch(pair[1])
+                        or not NAME.fullmatch(host) or pair in assigned):
+                    raise ValueError("Invalid or duplicate target")
+                assigned.add(pair)
+        self.lock = threading.Lock()
+        self.db = self.directory / "operations.sqlite3"
+        with closing(sqlite3.connect(self.db)) as con:
+            con.executescript("""
+                CREATE TABLE IF NOT EXISTS placement(task TEXT PRIMARY KEY, host TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS audit(request TEXT PRIMARY KEY, ts TEXT DEFAULT CURRENT_TIMESTAMP,
+                  actor TEXT, task TEXT, action TEXT, host TEXT, outcome TEXT);
+            """)
+        self.db.chmod(0o600)
+
+    @classmethod
+    def load(cls, home):
+        directory = Path(home) / "chatserve"
+        return cls(directory, json.loads((directory / "nodes.json").read_text()))
+
+    def current(self, task_id):
+        with closing(sqlite3.connect(self.db)) as con:
+            row = con.execute("SELECT host FROM placement WHERE task=?", (task_id,)).fetchone()
+        task = self.tasks[task_id]
+        host = row[0] if row else task["default"]
+        if host not in task["targets"]:
+            raise Refused("已选的部署目标不再登记，请核对清单")
+        return host
+
+    def inspect(self, nodes):
+        def fetch(key):
+            try:
+                rows = self.transport(self.directory, self.nodes[key], {"action": "list"})["services"]
+                found = {r["id"]: r for r in rows}
+                if len(found) == len(rows):
+                    return key, found
+            except (Refused, KeyError, TypeError, ValueError):
+                pass
+            return key, None
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            return dict(pool.map(fetch, nodes))
+
+    @staticmethod
+    def entry(values, binding):
+        return (values.get(binding["node"]) or {}).get(binding["id"], {})
+
+    def statuses(self):
+        values = self.inspect(self.nodes)
+        errors = [f"{node} · 采集失败" for node, result in values.items() if result is None]
+        services = []
+        for key, task in self.tasks.items():
+            host = self.current(key)
+            row = self.entry(values, task["targets"][host])
+            targets = []
+            for name, binding in task["targets"].items():
+                other = self.entry(values, binding)
+                movable = other.get("state") == "stopped"
+                targets.append(dict(host=name, available=movable,
+                                    reason=other.get("detail", "") if movable else
+                                    ("目标已有任务或状态未确认" if other else "节点不可达或未登记"),
+                                    gpus=other.get("gpus", [])))
+            for name, reason in task.get("unavailable", {}).items():
+                targets.append(dict(host=name, available=False, reason=reason, gpus=[]))
+            actions = [a for a in task["actions"] if a in row.get("actions", [])]
+            detail = row.get("detail", "节点不可达或未登记")
+            if task.get("note"):
+                detail = f"{detail} · {task['note']}" if detail else task["note"]
+            services.append(dict(id=key, name=task["name"], host=host, targets=targets,
+                                 checkpoint=task.get("checkpoint",""), state=row.get("state","unknown"),
+                                 manager=row.get("manager","—"), gpus=row.get("gpus",[]),
+                                 detail=detail, actions=actions, requires_ack=row.get("requires_ack") is True))
+        return dict(services=services, errors=errors, observed_at=datetime.now(timezone.utc).isoformat())
+
+    def invoke(self, task_id, action, *, actor, request_id=None, host=None, expected_host=None, acknowledge_interruption=False):
+        if task_id not in self.tasks:
+            raise Refused("服务未登记")
+        task = self.tasks[task_id]
+        if action != "target" and (action not in ACTIONS or action not in task["actions"]):
+            raise Refused("操作未授权")
+        if action == "logs":
+            binding = task["targets"][self.current(task_id)]
+            result = self.transport(self.directory, self.nodes[binding["node"]],
+                                    {"action": "logs", "id": binding["id"]})
+            return {"logs": str(result.get("logs", ""))[-60000:]}
+        try:
+            nonce = str(uuid.UUID(str(request_id)))
+        except ValueError:
+            raise Refused("请求编号无效") from None
+        if not self.lock.acquire(blocking=False):
+            raise Refused("另一项操作正在处理中，请稍后刷新")
+        try:
+            current = self.current(task_id)
+            if expected_host != current:
+                raise Refused("部署目标已变化，请先刷新")
+            if action == "target" and (host not in task["targets"] or host == current):
+                raise Refused("目标未登记或与当前相同")
+            with closing(sqlite3.connect(self.db)) as con:
+                try:
+                    with con:
+                        con.execute("INSERT INTO audit(request,actor,task,action,host,outcome) VALUES(?,?,?,?,?,?)",
+                                    (nonce, actor, task_id, action, host or current, "pending"))
+                except sqlite3.IntegrityError:
+                    raise Refused("请求已处理，请刷新状态") from None
+                outcome = "unconfirmed"
+                try:
+                    if action == "target":
+                        bindings = task["targets"]
+                        values = self.inspect({b["node"] for b in bindings.values()})
+                        if any(self.entry(values, b).get("state") != "stopped" for b in bindings.values()):
+                            raise Refused("切换前需确认此任务在所有已登记节点上均已停止")
+                        with con:
+                            con.execute("INSERT OR REPLACE INTO placement VALUES(?,?)", (task_id, host))
+                        message = "部署目标已切换，任务仍处于停止状态"
+                    else:
+                        binding = task["targets"][current]
+                        if action in ("start","restart") and len(task["targets"]) > 1:
+                            others = [b for h,b in task["targets"].items() if h != current]
+                            values = self.inspect({b["node"] for b in others})
+                            if any(self.entry(values, b).get("state") != "stopped" for b in others):
+                                raise Refused("其他部署目标上有同名任务或状态未知")
+                        payload = {"action": action, "id": binding["id"], "request_id": nonce}
+                        if acknowledge_interruption:
+                            payload["acknowledge_interruption"] = True
+                        result = self.transport(self.directory, self.nodes[binding["node"]], payload)
+                        message = str(result.get("message", "请求已提交"))[:500]
+                    outcome = "accepted"
+                    return dict(ok=True, message=message)
+                finally:
+                    with con:
+                        con.execute("UPDATE audit SET outcome=? WHERE request=?", (outcome,nonce))
+        finally:
+            self.lock.release()

@@ -1,32 +1,63 @@
-# ChatServe Documentation
+# ChatServe
 
-ChatServe provides a Click command-line entry point and a reusable Python greeting function.
+## Registered tasks
 
-## Command line
+A task card shows the selected host, assigned devices, recent logs and allowed actions. Changing a target checks that every registered deployment has stopped, then saves a new selection. Start it separately. Install each runtime and configure network routes on the target even when model weights share a filesystem.
+
+## Servers
+
+The read-only server view at `/servers` projects selected fields from a local ChatGlance snapshot at `glance/data/server-status.json`. It preserves the last successful observation for unreachable servers. Operations use fresh node checks. A missing snapshot does not disable the tasks page.
+
+## Setup
+
+Use Python 3.10+ and OpenSSH. From this checkout run `pip install .`. Paths below are relative to each host's own `$CHATARCH_HOME`, which defaults to `~/.chatarch`.
+
+1. Install the matching `chatserve/node.py` from the wheel on a Linux service account. This adapter only needs the standard library. Create an owner-controlled `chatserve/services.json` as shown below.
+2. Keep each dedicated private key under the controller's `chatserve/keys/` with owner-only permissions. Pin host keys. On the node restrict the public key by source with `restrict` and a forced command running `/usr/bin/python3 -I -B /absolute/path/to/node.py`. Disable shells and forwarding.
+3. Write the controller's `chatserve/nodes.json`. Start with logs only. Test an isolated unit before granting start, stop or restart in both files.
+4. Configure ChatServe in ChatEnv with `CHATSERVE_USERNAME`, a bcrypt `CHATSERVE_PASSWORD_HASH` and comma-separated trusted HTTPS origins in `CHATSERVE_ORIGINS`. To reuse one existing ChatGlance operator, install `.[glance]`, select `CHATSERVE_AUTH=glance` and set the unique account username. The default mode is `bcrypt`. Process variables override the active profile in the selected home. Restart the controller after credential changes.
+5. Run a single controller process behind an HTTPS reverse proxy preserving the browser Host. The console binds to loopback. Keep secrets out of logs. The node masks common sensitive patterns and bounds output. Only grant log access to trusted operators.
+
+Node example
+
+```json
+{"services":[{"id":"worker","name":"Demo","manager":"systemd-user","unit":"demo.service","actions":["logs"]}]}
+```
+
+Controller example
+
+```json
+{
+  "nodes":{"edge":{"host":"node.example.org","user":"operator","port":22,"key":"edge"}},
+  "tasks":{"example":{"name":"Demo","default":"edge","actions":["logs"],
+    "targets":{"edge":{"node":"edge","id":"worker"}}}}
+}
+```
 
 ```bash
-chatserve --help
-chatserve --version
 chatserve --tree
 chatserve --tree-brief
-chatserve hello ChatArch
+chatserve status
+chatserve web --port 8765
 ```
 
-See the [CLI tree](cli-tree.en.md) for the full and brief registered command surfaces, inputs, outputs, and side-effect boundary.
+## Integration
 
-Python usage:
+- The user service adapter uses systemctl and journalctl. The tmux adapter requires session, pane_command, launcher, arg, log, port and optional cleanup. Use absolute script and log paths. Only single-pane sessions with a verified owner are eligible for a graceful interrupt.
+- For GPU workloads declare numeric `gpus`. A `vllm` probe requires a port and model. A `voice` probe needs a port and provider. Generic process state cannot guarantee application readiness or request draining.
+- A custom forced command accepts one JSON line with action (list, logs, start, stop, restart), service id and a request_id for mutations. Reply with ok plus services, logs, message or error. Enforce limits, permissions, redaction, busy checks and deduplication at the node.
+- Selections and operation receipts live in `chatserve/operations.sqlite3`. Session data lives under `tokens/ChatServe/`. Keep both private. Check the resulting state after any submission or timeout.
+
+## Python API
 
 ```python
-from chatserve.operations import format_greeting
+from chatenv import get_paths
+from chatserve.fleet import Fleet
+from chatserve.snapshot import load_servers
 
-message = format_greeting("ChatArch")
+home = get_paths().home_dir
+services = Fleet.load(home).statuses()
+servers = load_servers(home / "glance/data/server-status.json")
 ```
 
-## Local Preview
-
-```bash
-pip install -e ".[docs]"
-mkdocs serve
-```
-
-Use the language switcher at the top of the page for the Chinese version.
+See the [CLI tree](cli-tree.en.md).

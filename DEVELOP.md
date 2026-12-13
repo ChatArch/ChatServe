@@ -12,7 +12,7 @@
 - Prompt defaults must match actual execution defaults.
 - Sensitive values must stay masked in prompts and summaries.
 - Prefer lazy imports in CLI wiring and keep implementation imports local when possible.
-- Do not add ChatEnv as a dependency unless ChatServe gains real env, profile, or config behavior; then register a typed provider and use `chatenv>=0.2.10,<0.3.0`.
+- Keep the ChatEnv provider discoverable and test the installed wheel. Keep real credentials, SSH destinations, private inventories, snapshots and runtime state outside the repository. Test lifecycle changes against isolated units.
 
 ## Docs and Tests
 

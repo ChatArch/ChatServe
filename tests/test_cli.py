@@ -34,22 +34,24 @@ def test_tree_options_render_registered_full_and_brief_surfaces():
 
     assert full.exit_code == 0, full.output
     assert brief.exit_code == 0, brief.output
-    assert full.output == (
-        "chatserve\n"
-        "├── --help  # Show this message and exit.\n"
-        "├── --version  # Show the version and exit.\n"
-        "├── --tree  # Print the registered CLI tree and exit.\n"
-        "├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.\n"
-        "└── hello [NAME] [--interactive]  # Print a greeting; text output only, with no persistent side effects.\n"
-    )
-    assert brief.output == (
-        "chatserve\n"
-        "├── --help  # Show this message and exit.\n"
-        "├── --version  # Show the version and exit.\n"
-        "├── --tree  # Print the registered CLI tree and exit.\n"
-        "├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.\n"
-        "└── hello  # Print a greeting; text output only, with no persistent side effects.\n"
-    )
+    assert full.output == """chatserve
+├── --help  # Show this message and exit.
+├── --version  # Show the version and exit.
+├── --tree  # Print the registered CLI tree and exit.
+├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.
+├── hello [NAME] [--interactive]  # Print a greeting; text output only, with no persistent side effects.
+├── status [--home HOME]  # Read registered service states as JSON.
+└── web [--home HOME] [--port PORT]  # Serve the registered fleet console on loopback.
+"""
+    assert brief.output == """chatserve
+├── --help  # Show this message and exit.
+├── --version  # Show the version and exit.
+├── --tree  # Print the registered CLI tree and exit.
+├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.
+├── hello  # Print a greeting; text output only, with no persistent side effects.
+├── status  # Read registered service states as JSON.
+└── web  # Serve the registered fleet console on loopback.
+"""
     assert full.output.splitlines().count("chatserve") == 1
     assert "[NAME]" not in brief.output
     assert "[--interactive]" not in brief.output

@@ -1,0 +1,141 @@
+"""ChatLogin-protected Web console. All state-changing endpoints are same-origin."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import bcrypt
+from chatlogin import CallbackBackend, Principal, Role, SQLiteSessionStore, SessionManager
+from chatlogin.fastapi import CookieSettings, FastAPIAuth
+from chatlogin.ui import LoginUI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
+from starlette.routing import Host, Router
+
+from .fleet import Fleet, Refused
+
+ASSETS = Path(__file__).parent / "static"
+
+
+def create_app(*, home: Path, origins: list[str], username: str, password_hash: str,
+               fleet: Fleet | None = None):
+    """Create one isolated ChatLogin session namespace per trusted origin."""
+    if not username or not password_hash or not origins:
+        raise ValueError("Missing account or origin")
+    fleet = fleet or Fleet.load(home)
+    verifier = password_hash.encode()
+    if not verifier.startswith((b"$2b$", b"$2a$", b"$2y$")) or len(verifier) != 60:
+        raise ValueError("Expected a bcrypt password hash")
+
+    def authenticate(user, password):
+        value = password.encode()
+        if len(value) <= 72 and bcrypt.checkpw(value, verifier) and user == username:
+            return Principal(username, username, Role.ADMIN)
+        return None
+
+    backend = CallbackBackend(authenticate)
+    sessions = SQLiteSessionStore(home / "tokens/ChatServe/sessions.sqlite3", max_sessions=256)
+    routes = []
+    for i, origin in enumerate(origins):
+        parsed = urlsplit(origin)
+        if parsed.scheme != "https" and parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
+            raise ValueError("HTTPS is required beyond loopback")
+        auth = FastAPIAuth(
+            backend, SessionManager(sessions, instance=f"chatserve-{i}", ttl=43200),
+            origin=origin, ui=LoginUI(title="ChatServe", subtitle="登录以管理服务和查看服务器状态。"),
+            cookie=CookieSettings(name="chatserve_session", max_age=43200,
+                                  secure=parsed.scheme == "https", same_site="strict"))
+        routes.append(Host(parsed.netloc, _site(auth, fleet, home)))
+    return Router(routes=routes, redirect_slashes=False)
+
+
+def _site(auth: FastAPIAuth, fleet: Fleet, home: Path):
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app.include_router(auth.router)
+    app.mount("/static", StaticFiles(directory=ASSETS), name="static")
+
+    @app.middleware("http")
+    async def headers(request, call_next):
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "same-origin"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        )
+        return response
+
+    @app.exception_handler(Refused)
+    async def refused(_, exc):
+        return JSONResponse({"error": str(exc)}, status_code=409)
+
+    @app.get("/healthz")
+    def health():
+        return {"ok": True}
+
+    @app.get("/")
+    @app.get("/servers")
+    async def page(request: Request):
+        try:
+            await auth.current_user(request)
+        except HTTPException as exc:
+            if exc.status_code != 401:
+                raise
+            return RedirectResponse("/auth/?next=" + request.url.path, status_code=303)
+        return FileResponse(ASSETS / "index.html")
+
+    @app.get("/api/servers")
+    async def servers(request: Request):
+        await auth.current_user(request)
+        from .snapshot import load_servers
+        try:
+            return await run_in_threadpool(load_servers, home / "glance/data/server-status.json")
+        except (OSError, ValueError, TypeError, KeyError):
+            return JSONResponse({"error": "服务器快照暂不可用"}, status_code=503)
+
+    @app.get("/api/services")
+    async def services(request: Request):
+        await auth.current_user(request)
+        return await run_in_threadpool(fleet.statuses)
+
+    @app.get("/api/services/{key}/logs")
+    async def logs(request: Request, key: str):
+        principal = await auth.current_user(request)
+        return await run_in_threadpool(fleet.invoke, key, "logs", actor=principal.user_id)
+
+    @app.post("/api/services/{key}/{action}")
+    async def operate(request: Request, key: str, action: str):
+        principal = await auth.csrf_user(request)
+        if principal.role is not Role.ADMIN:
+            raise HTTPException(403)
+        if action not in ("start", "stop", "restart", "target"):
+            raise HTTPException(404)
+        if request.headers.get("content-type", "").split(";")[0] != "application/json":
+            raise HTTPException(415)
+        raw = bytearray()
+        async for part in request.stream():
+            if len(raw) + len(part) > 1024:
+                raise HTTPException(413)
+            raw.extend(part)
+        try:
+            body = json.loads(raw)
+        except ValueError:
+            raise HTTPException(400) from None
+        if not isinstance(body, dict):
+            raise HTTPException(400)
+        ack = body.pop("acknowledge_interruption", False)
+        if type(ack) is not bool or (ack and action not in ("stop", "restart")):
+            raise HTTPException(400)
+        fields = {"request_id", "expected_host"}
+        if action == "target":
+            fields.add("host")
+        if (body.keys() != fields or
+                any(not isinstance(v, str) or not 1 <= len(v) <= 96 for v in body.values())):
+            raise HTTPException(400)
+        return await run_in_threadpool(fleet.invoke, key, action, actor=principal.user_id,
+                                       acknowledge_interruption=ack, **body)
+
+    return app
