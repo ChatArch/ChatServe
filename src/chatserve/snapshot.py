@@ -7,6 +7,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import stat
 
 _MAX_BYTES = 8 * 1024 * 1024
@@ -14,6 +15,8 @@ _CPU = ("cores", "load1", "load5", "load15", "usage_percent")
 _MEMORY = ("total_bytes", "available_bytes", "used_percent", "swap_total_bytes", "swap_used_bytes")
 _DISK = ("size_bytes", "used_bytes", "available_bytes", "used_percent")
 _GPU = ("memory_total_mib", "memory_used_mib", "temperature_c", "utilization_percent")
+_BLOCK_LABELS = ("name", "type", "mountpoint", "fstype", "model", "tran", "rotational", "removable")
+_DRIVE_LABELS = ("device", "drive_type", "size", "power_on", "logical_volume", "mountpoints")
 
 
 def _text(value: object) -> str:
@@ -42,12 +45,27 @@ def _metrics(row: object, fields: tuple[str, ...]) -> dict:
     return result
 
 
+def _device_label(name: str, value: object) -> str:
+    text = _text(value)
+    if name in ("removable", "rotational"):
+        return text if text in ("0", "1") else ""
+    if name in ("filesystem", "device"):
+        # A mount source may include credentials or a persistent disk serial.
+        # Keep ordinary block devices and plain network exports only.
+        if re.fullmatch(r"/dev/(?:(?:mapper|md)/)?[\w.+-]+", text):
+            return text
+        if name == "filesystem" and re.fullmatch(r"(?:[\w.-]+|\[[0-9A-Fa-f:]+\]):/(?!/)[\w./+-]*", text):
+            return text
+        return ""
+    return text
+
+
 def _devices(row: dict, key: str, fields: tuple[str, ...], labels: tuple[str, ...]) -> list:
     items = row.get(key)
     if not isinstance(items, list):
         return []
     return [
-        {**_metrics(item, fields), **{name: _text(item.get(name)) for name in labels}}
+        {**_metrics(item, fields), **{name: _device_label(name, item.get(name)) for name in labels}}
         for item in items if isinstance(item, dict)
     ]
 
@@ -66,6 +84,10 @@ def _project(row: dict) -> dict:
     else:
         state = "unavailable"
     hardware = row if state != "unavailable" else {}
+    # Accept uname -srmo, never the uname -a fallback containing the hostname.
+    kernel = _text(hardware.get("kernel"))
+    if not re.fullmatch(r"Linux [0-9][\w.+-]* [\w.-]+ (?:GNU/)?Linux", kernel):
+        kernel = ""
     up = hardware.get("uptime_seconds")
     if isinstance(up, str) and up.isdecimal() and len(up) <= 12:
         up = int(up)
@@ -78,10 +100,13 @@ def _project(row: dict) -> dict:
         "status": status, "data_state": state, "ip": ip,
         "last_attempt_at": attempt, "last_success_at": success,
         "last_reboot": _timestamp(hardware.get("last_reboot")),
+        "kernel": kernel,
         "uptime_seconds": up if type(up) is int and 0 <= up < 10**12 else None,
         "cpu": _metrics(hardware.get("cpu"), _CPU),
         "memory": _metrics(hardware.get("memory"), _MEMORY),
-        "disks": _devices(hardware, "disks", _DISK, ("mountpoint", "type")),
+        "disks": _devices(hardware, "disks", _DISK, ("mountpoint", "filesystem", "type")),
+        "devices": _devices(hardware, "devices", ("size_bytes",), _BLOCK_LABELS),
+        "getdevices": _devices(hardware, "getdevices", (), _DRIVE_LABELS),
         "gpus": _devices(hardware, "gpus", _GPU, ("name",)),
     }
 

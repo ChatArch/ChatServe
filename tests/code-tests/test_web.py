@@ -109,16 +109,26 @@ def test_invalid_node(setup):
         Fleet(fleet.directory,registry)
 
 
-def test_snapshot_is_read_only(setup,tmp_path):
-    c,*_=setup
+def test_snapshot_is_read_only(setup, tmp_path):
+    c, calls, *_ = setup
     login(c)
-    path=tmp_path/"glance/data/server-status.json"
+    path = tmp_path / "glance/data/server-status.json"
     path.parent.mkdir(parents=True)
-    path.write_text(json.dumps({"servers":[{"display_name":"host","alias":"private-alias"}]}))
-    response=c.get("/api/servers")
-    assert response.status_code==200
-    assert "private-alias" not in response.text
-    assert response.headers["cache-control"]=="no-store"
+    path.write_text(json.dumps({"servers": [{
+        "display_name": "host", "alias": "private-alias", "status": "online",
+        "devices": [{"name": "sda", "type": "disk", "serial": "private-serial"}],
+        "getdevices": [{"device": "/dev/sda", "power_on": "83 h"}],
+        "disks": [{"mountpoint": "/", "filesystem": "/dev/sda1"}]
+    }]}))
+    response = c.get("/api/servers")
+    assert response.status_code == 200
+    assert "private-alias" not in response.text and "private-serial" not in response.text
+    row, = response.json()["servers"]
+    assert row["devices"][0]["name"] == "sda"
+    assert row["getdevices"][0]["device"] == "/dev/sda"
+    assert row["disks"][0]["filesystem"] == "/dev/sda1"
+    assert not calls
+    assert response.headers["cache-control"] == "no-store"
 
 
 def test_explicit_ack_scope(setup):
