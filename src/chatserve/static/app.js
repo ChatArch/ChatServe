@@ -1,4 +1,5 @@
 import { createChatLoginClient } from "/auth/assets/client.js";
+import { diskSummary, driveRows, field } from "./storage.js";
 
 const auth = createChatLoginClient({ timeoutMs: 20000 });
 const mutations = createChatLoginClient({ timeoutMs: 115000 });
@@ -301,7 +302,7 @@ const expired = value => !value || !Number.isFinite(Date.parse(value)) ||
   Date.now() - Date.parse(value) > 75 * 60000;
 const fresh = (r, source = observed) => !stale && !expired(source) && r.status === "online" &&
   r.data_state === "fresh" && !expired(r.last_success_at || source);
-const pct = val => Number.isFinite(val) ? +val.toFixed(1) + "%" : "—";
+const pct = val => Number.isFinite(val) ? (val > 0 && val < 0.05 ? "<0.1%" : +val.toFixed(1) + "%") : "—";
 const bytes = val => {
   if (!Number.isFinite(val)) return "—";
   const unit = Math.max(0, Math.min(5, Math.floor(Math.log2(val || 1) / 10)));
@@ -319,27 +320,38 @@ function observation(r, source = observed) {
   return "历史数据 · 最后成功 " + stamp(r.last_success_at);
 }
 
-function metric(title, percent, tip) {
+function metric(title, percent, caption) {
   const bar = node("progress", Number.isFinite(percent) ? percent >= 90 ? "high" : "" : "missing");
   bar.max = 100;
   bar.value = Number.isFinite(percent) ? percent : 0;
   bar.setAttribute("aria-label", title);
-  const line = node("div", "metric", node("span", "", title), bar, node("strong", "", pct(percent)));
-  line.title = tip;
-  return line;
+  return node("div", "metric reading", node("span", "", title), node("span", "caption", caption),
+    node("strong", "", pct(percent)), bar);
+}
+
+function capacityLabel(r) {
+  const { count, total } = diskSummary(r.devices);
+  if (!count) return "硬盘数量未知";
+  return count + " 块硬盘" + (total === null ? "" : " · " + bytes(total));
 }
 
 function serverCard(r) {
   const current = fresh(r);
   const card = node("article", "machine" + (current ? "" : " old"));
-  const primary = r.disks.find(d => d.mountpoint === "/") || r.disks[0];
+  const root = r.disks.find(d => d.mountpoint === "/");
+  const primary = root || r.disks[0];
   const title = node("div", "identity", node("h2", "", r.display_name), node("small", "mono", r.ip || "—"));
   const status = current ? "在线" : r.status === "unreachable" ? "不可达" : "待核实";
   card.append(node("div", "head", title, pill(status, current ? "ok" : "warn")),
     node("p", current ? "muted" : "caution", observation(r)),
-    metric("CPU", r.cpu.usage_percent, (r.cpu.cores ?? "—") + " 核"),
-    metric("内存", r.memory.used_percent, bytes(r.memory.available_bytes) + " 可用"),
-    metric("磁盘", primary?.used_percent, primary ? primary.mountpoint + " · " + bytes(primary.available_bytes) + " 可用" : "—"));
+    metric("CPU", r.cpu.usage_percent, (r.cpu.cores ?? "—") + " 核 · 负载 " + (r.cpu.load1 ?? "—")),
+    metric("内存", r.memory.used_percent, bytes(r.memory.available_bytes) + " 可用 / " + bytes(r.memory.total_bytes)),
+    metric(root ? "根目录" : primary?.mountpoint || "挂载点", primary?.used_percent,
+      primary ? bytes(primary.available_bytes) + " 可用 / " + bytes(primary.size_bytes) : "无挂载数据"));
+  const storage = button(capacityLabel(r), () => machineDetails(r, "drives"), "storage", "drive");
+  storage.title = "查看硬盘原始容量、挂载目录与块设备";
+  storage.append(node("span", "", r.disks.length ? r.disks.length + " 个挂载点" : "无挂载数据"), icon("next"));
+  card.append(storage);
   if (r.gpus.length) {
     const groups = node("div", "gpu-bars");
     for (const [index, g] of r.gpus.entries()) {
@@ -349,15 +361,17 @@ function serverCard(r) {
       bar.max = 100;
       bar.value = usage ?? 0;
       const label = "#" + index;
-      const cell = node("div", "", label, bar);
+      const cell = node("div", "", label, usage === null ? node("span", "no-vram", "—") : bar);
       cell.title = "GPU " + label + " · 显存 " + pct(usage);
       bar.setAttribute("aria-label", cell.title);
       groups.append(cell);
     }
-    card.append(node("div", "metric gpu-chart", node("span", "", "显存"), groups));
+    const hasMemory = r.gpus.some(g => g.memory_total_mib && Number.isFinite(g.memory_used_mib));
+    card.append(node("div", "metric gpu-chart", node("span", "", "显存"),
+      hasMemory ? groups : node("span", "caption", "未采集显存用量")));
   }
   const gpus = node("span", "gpu", r.gpus.length ? r.gpus.length + " 张 GPU" : "无 GPU 数据");
-  const detail = button("资源详情", () => machineDetails(r), "link");
+  const detail = button("资源详情", () => machineDetails(r, "system"), "link");
   detail.append(icon("next"));
   card.append(node("div", "machine-foot", gpus, detail));
   return card;
@@ -369,7 +383,7 @@ function table(columns, values) {
   const body = el.createTBody();
   for (const row of values) {
     body.append(node("tr", "", ...row.map((v, i) => {
-      const cell = node("td", "", v ?? "—");
+      const cell = node("td", "", v === "" || v == null ? "—" : v);
       cell.dataset.label = columns[i];
       return cell;
     })));
@@ -377,16 +391,43 @@ function table(columns, values) {
   return node("div", "scroll", el);
 }
 
-function machineDetails(r) {
-  openDialog(r.display_name + " · 资源详情", "wide");
-  const body = $("#body");
-  body.append(node("p", fresh(r) ? "muted" : "caution", observation(r) + " · 最近尝试 " + stamp(r.last_attempt_at)));
+function drivePanel(r, panel) {
+  const drives = driveRows(r.devices, r.getdevices);
+  // Keep mapped volumes below the whole disks included in the total.
+  drives.sort((a, b) => Number(a.type === "逻辑卷") - Number(b.type === "逻辑卷"));
+  panel.append(node("h3", "", capacityLabel(r)), node("p", "muted",
+    "容量按整盘统计。查看可用空间请切换到「挂载目录」。"));
+  panel.append(drives.length ?
+    table(["设备 / 型号","类型","容量","通电时间","逻辑卷","挂载目录"], drives.map(d => [
+      node("span", "device", d.device || "—", node("small", "", d.model || "")),
+      [d.type, d.bus === "NVME" ? "NVMe" : d.bus].filter(Boolean).join(" · "),
+      Number.isFinite(d.capacity) ? bytes(d.capacity) : d.size, d.power, d.volume, d.mounts
+    ])) : node("p", "muted", "暂无硬盘摘要"));
+}
+
+function mountPanel(r, panel) {
+  panel.append(node("h3", "", "挂载目录容量"), r.disks.length ?
+    table(["挂载点","设备 / 来源","类型","总量","已用","可用","占用"], r.disks.map(d => [
+      d.mountpoint, d.filesystem, d.type, bytes(d.size_bytes), bytes(d.used_bytes),
+      bytes(d.available_bytes), pct(d.used_percent)
+    ])) : node("p", "muted", "暂无挂载目录数据"));
+}
+
+function blockPanel(r, panel) {
+  panel.append(node("h3", "", "块设备与分区 · lsblk"), r.devices?.length ?
+    table(["名称","类型","容量","挂载点","文件系统","型号","总线"], r.devices.map(d => [
+      d.name, d.type, bytes(d.size_bytes), field(d.mountpoint), d.fstype, d.model, d.tran
+    ])) : node("p", "muted", "暂无块设备数据"));
+}
+
+function systemPanel(r, body) {
   const list = node("dl");
   for (const [label, value] of [
-    ["IP 地址", r.ip], ["运行时间", uptime(r.uptime_seconds)], ["上次启动", stamp(r.last_reboot)],
+    ["IP 地址", r.ip], ["内核", r.kernel], ["运行时间", uptime(r.uptime_seconds)], ["上次启动", stamp(r.last_reboot)],
     ["CPU", (r.cpu.cores ?? "—") + " 核 · " + pct(r.cpu.usage_percent)],
     ["负载 1 / 5 / 15 分钟", [r.cpu.load1, r.cpu.load5, r.cpu.load15].map(v => v ?? "—").join(" / ")],
-    ["内存可用 / 总量", bytes(r.memory.available_bytes) + " / " + bytes(r.memory.total_bytes)]
+    ["内存可用 / 总量", bytes(r.memory.available_bytes) + " / " + bytes(r.memory.total_bytes)],
+    ["交换空间已用 / 总量", bytes(r.memory.swap_used_bytes) + " / " + bytes(r.memory.swap_total_bytes)]
   ]) list.append(node("dt", "", label), node("dd", "", value || "—"));
   body.append(list, node("h3", "", "GPU 详情"));
   const mib = v => Number.isFinite(v) ? bytes(v * 1024 ** 2) : "—";
@@ -394,17 +435,46 @@ function machineDetails(r) {
     "#" + i, g.name, mib(g.memory_used_mib) + " / " + mib(g.memory_total_mib),
     pct(g.utilization_percent), Number.isFinite(g.temperature_c) ? g.temperature_c + " °C" : "—"
   ])) : node("p", "muted", "无 GPU 数据"));
-  body.append(node("h3", "", "挂载目录"), r.disks.length ?
-    table(["挂载点","类型","容量","已用","可用","占用"], r.disks.map(d => [
-      d.mountpoint, d.type, bytes(d.size_bytes), bytes(d.used_bytes), bytes(d.available_bytes), pct(d.used_percent)
-    ])) : node("p", "muted", "无磁盘数据"));
+}
+
+function machineDetails(r, initial) {
+  openDialog(r.display_name + " · 资源详情", "wide hardware");
+  const controls = node("div", "sections");
+  controls.setAttribute("role", "group");
+  controls.setAttribute("aria-label", "资源分类");
+  const panel = node("section", "panel");
+  const body = $("#body");
+  body.append(node("p", fresh(r) ? "muted" : "caution",
+    observation(r) + (r.last_attempt_at && r.last_attempt_at !== r.last_success_at ?
+      " · 最近尝试 " + stamp(r.last_attempt_at) : "")), controls, panel);
+  const views = [
+    ["drives", "硬盘", drivePanel], ["mounts", "挂载目录", mountPanel],
+    ["blocks", "块设备", blockPanel], ["system", "GPU 与系统", systemPanel]
+  ];
+  function select(key) {
+    for (const item of controls.children) item.setAttribute("aria-pressed", item.dataset.view === key);
+    panel.dataset.view = key;
+    panel.replaceChildren();
+    const [, , draw] = views.find(([id]) => id === key);
+    draw(r, panel);
+    panel.scrollTop = 0;
+  }
+  for (const [key, text] of views) {
+    const item = button(text, () => select(key));
+    item.dataset.view = key;
+    controls.append(item);
+  }
+  select(initial);
 }
 
 function render() {
   const host = $("#host").value;
   const query = $("#query").value.trim().toLowerCase();
   const filtered = rows.filter(r => {
-    const fields = inventory ? [r.display_name, r.ip, ...r.gpus.map(g => g.name)] :
+    const fields = inventory ? [r.display_name, r.ip, ...r.gpus.map(g => g.name),
+      ...r.disks.flatMap(d => [d.mountpoint, d.filesystem, d.type]),
+      ...(r.devices || []).flatMap(d => [d.name, d.model, d.fstype, d.tran, d.mountpoint]),
+      ...(r.getdevices || []).flatMap(d => [d.device, d.logical_volume, d.drive_type])] :
       [r.name, r.id, r.host, r.manager, r.checkpoint];
     return (!host || host === r.host) && fields.join(" ").toLowerCase().includes(query);
   });
@@ -499,7 +569,7 @@ grid.classList.toggle("machines", inventory);
 $("#hint").textContent = inventory ?
   "刷新会重新读取 ChatGlance 快照。显卡利用率仅代表采集时的状态，启动前仍需核验资源。" :
   "点击主机名称可查看 ChatGlance 快照。剩余显存仅供参考，启动前由节点核验。切换前需停止任务，切换后可手动启动。";
-$("#query").placeholder = inventory ? "搜索服务器、IP 或 GPU" : "搜索任务或服务器";
+$("#query").placeholder = inventory ? "搜索主机、GPU、硬盘或挂载点" : "搜索任务或服务器";
 categories.forEach((label, i) => {
   const tab = button(label, () => { selected = i; render(); });
   tab.append(node("span"));

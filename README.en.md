@@ -17,7 +17,7 @@
 
 # ChatServe
 
-ChatServe manages registered services with task cards, log views, lifecycle controls, placement changes for stopped tasks and a separate ChatGlance server dashboard.
+ChatServe manages registered services with task cards, log views, lifecycle controls, placement changes for stopped tasks and a dashboard for disks, mounted filesystems, block devices, GPUs and system metrics from ChatGlance snapshots.
 
 [Configuration and Web setup](docs/index.en.md) · [CLI tree](docs/cli-tree.en.md)
 

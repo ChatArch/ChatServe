@@ -6,7 +6,11 @@ A task card shows the selected host, assigned devices, recent logs and allowed a
 
 ## Servers
 
-The read-only server view at `/servers` projects selected fields from a local ChatGlance snapshot at `glance/data/server-status.json`. It preserves the last successful observation for unreachable servers. Operations use fresh node checks. A missing snapshot does not disable the tasks page.
+The read-only server view at `/servers` projects selected fields from a local ChatGlance snapshot at `glance/data/server-status.json`. It preserves the last successful observation for unreachable servers. Operations use fresh node checks. The tasks page still works if the snapshot is missing.
+
+Select the disk count to see models, buses, sizes, power-on time, logical volumes and mount points. Search by model, device name or path. Raw capacity counts each unique disk name with type `disk` in `lsblk` once. This excludes partitions, logical volumes and network mounts. Check the mounts view for filesystem usage, available space and the local device or NFS source. The block device view includes unmounted disks and partitions.
+
+A matching block device supplies the byte size even if `getdevices` omitted it. A dash indicates a missing reading. Historical hardware information includes the time of the last successful observation.
 
 ## Setup
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1 - 2026-12-13
+
+- Restored drive summaries, block devices and mount sources from ChatGlance snapshots, including unmounted disks and last successful observations.
+- Added raw disk counts and capacities, hardware search and mobile resource views. Missing GPU memory readings are explicitly marked.
+
 ## 0.2.0 - 2026-12-13
 
 - Added the ChatLogin console, read-only ChatGlance server dashboard, typed ChatEnv provider and JSON status CLI.

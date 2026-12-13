@@ -17,7 +17,7 @@
 
 # ChatServe
 
-ChatServe 用任务卡片管理已登记的多机服务。支持查看日志、启动、停止、重启、切换已停止任务的部署目标，并提供独立的 ChatGlance 服务器看板。
+ChatServe 用任务卡片管理已登记的多机服务。支持查看日志、启动、停止、重启、切换已停止任务的部署目标，并从 ChatGlance 快照展示各服务器的硬盘、挂载目录、块设备、GPU 和系统信息。
 
 [配置节点、账号与 Web](docs/index.md) · [CLI 树](docs/cli-tree.md)
 
