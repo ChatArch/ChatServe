@@ -17,12 +17,16 @@
 
 # ChatServe
 
-ChatServe 命令行包。
+ChatServe 用任务卡片管理已登记的多机服务。支持查看日志、启动、停止、重启、切换已停止任务的部署目标，并提供独立的 ChatGlance 服务器看板。
+
+[配置节点、账号与 Web](docs/index.md) · [CLI 树](docs/cli-tree.md)
+
+从当前源码安装请执行 `pip install .`。先登记节点，再用 `chatserve status` 核对，最后运行 `chatserve web`。
 
 ## 快速开始
 
 ```bash
-pip install chatserve
+pip install .
 chatserve --version
 chatserve --tree
 chatserve --tree-brief
@@ -48,10 +52,12 @@ chatserve
 ├── --version  # Show the version and exit.
 ├── --tree  # Print the registered CLI tree and exit.
 ├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.
-└── hello [NAME] [--interactive]  # Print a greeting; text output only, with no persistent side effects.
+├── hello [NAME] [--interactive]  # Print a greeting; text output only, with no persistent side effects.
+├── status [--home HOME]  # Read registered service states as JSON.
+└── web [--home HOME] [--port PORT]  # Serve the registered fleet console on loopback.
 ```
 
-`--tree-brief` 保留相同节点和说明，但省略 `hello` 的参数签名。完整的两个视图见[命令树文档](docs/cli-tree.md)。
+`--tree-brief` 保留相同节点和说明，但省略参数签名。完整的两个视图见[命令树文档](docs/cli-tree.md)。
 
 ## CLI 规范
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 - 2026-12-13
+
+- Added the ChatLogin console, read-only ChatGlance server dashboard, typed ChatEnv provider and JSON status CLI.
+- Added explicit SSH registrations, systemd user and tmux adapters, audited placement changes and lifecycle checks.
+
 ## 0.1.1 - 2026-08-22
 
 ### Added

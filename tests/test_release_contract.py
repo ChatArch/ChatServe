@@ -25,8 +25,12 @@ def test_package_metadata_uses_current_bounded_runtime():
     assert set(project["dependencies"]) == {
         "click>=8.0,<9.0",
         "chatstyle>=0.2.0,<0.3.0",
+        "chatenv>=0.2.15,<0.3.0",
+        "chatlogin[web]>=0.2.2,<0.3",
+        "uvicorn>=0.30,<1",
+        "bcrypt>=4.2,<6",
     }
-    assert all(not dependency.startswith("chatenv") for dependency in project["dependencies"])
+    assert project["entry-points"]["chatenv.configs"]["chatserve"] == "chatserve.config"
     assert (
         "tomli>=2.0,<3.0; python_version < '3.11'"
         in project["optional-dependencies"]["dev"]
