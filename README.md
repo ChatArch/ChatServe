@@ -17,16 +17,18 @@
 
 # ChatServe
 
-ChatServe 用任务卡片管理已登记的多机服务。支持查看日志、启动、停止、重启、切换已停止任务的部署目标，并提供独立的 ChatGlance 服务器看板。
+ChatServe 用任务卡片管理已登记的多机服务。支持查看日志、启动、停止、重启、切换已停止任务的部署目标，并从 ChatGlance 快照展示各服务器的硬盘、挂载目录、块设备、GPU 和系统信息。
 
 [配置节点、账号与 Web](docs/index.md) · [CLI 树](docs/cli-tree.md)
 
-从当前源码安装请执行 `pip install .`。先登记节点，再用 `chatserve status` 核对，最后运行 `chatserve web`。
+个人工作台可以用 `chatserve.integration.create_module` 将只读页面接入 `/server/`。主站会话需同时满足管理员角色和已登记的唯一操作员账号。独立站保留启停、重启和切换部署权限。
+
+从 PyPI 安装 ChatServe。复用 ChatGlance 账号时，请在同一个 Python 环境中执行 `pip install "chatserve[glance]"`。先登记节点，再用 `chatserve status` 核对，最后运行 `chatserve web`。
 
 ## 快速开始
 
 ```bash
-pip install .
+pip install chatserve
 chatserve --version
 chatserve --tree
 chatserve --tree-brief
@@ -38,6 +40,7 @@ chatserve hello ChatArch
 ```bash
 pip install -e ".[dev,docs]"
 python -m pytest -q
+node --test tests/code-tests/storage.test.mjs
 python -m build
 mkdocs build --strict
 ```

@@ -122,6 +122,14 @@ article { display: flex; flex-direction: column; gap: 14px; overflow-wrap: anywh
 .machine p { font-size: 12px; margin-bottom: 4px }
 .machine-foot { justify-content: space-between; margin-top: auto; padding-top: 11px }
 .metric { display: grid; gap: 13px; grid-template-columns: 36px 1fr 52px; align-items: center; font-size: 13px; color: #506176 }
+.reading { grid-template-columns: auto 1fr auto; gap: 5px 12px }
+.reading progress { grid-column: 1 / -1; height: 5px }
+.caption { font-size: 12px; color: var(--muted) }
+.reading > :first-child { font-weight: 550; max-width: 9em }
+.storage { margin: 2px 0; width: 100%; background: #f1f6fa; border: 0; gap: 7px; color: #205476; padding: 10px; white-space: normal; text-align: left; font-weight: 600 }
+.storage:hover:not(:disabled) { background: #e2f0f8 }
+.storage span { margin-left: auto; font-size: 12px; font-weight: 450; color: #48667d }
+.storage .icon:last-child { width: 14px }
 .metric strong { font-weight: 550; text-align: right; color: var(--ink) }
 progress { --fill: #25a58a; appearance: none; width: 100%; min-width: 0; height: 7px; border-radius: 7px; overflow: hidden; background: #e8edf2; border: 0 }
 progress.high { --fill: #e39843 }
@@ -147,7 +155,27 @@ dialog::backdrop { background: #0f243b75 }
 .gpu-chart { grid-template-columns: 36px 1fr }
 .gpu-bars { display: grid; grid-template-columns: repeat(auto-fit, minmax(24px, 1fr)); gap: 5px }
 .gpu-bars > div { font: 11px/1.5 ui-monospace, monospace; color: var(--muted); min-width: 0 }
-.gpu-bars progress { display: block }
+.gpu-bars progress, .no-vram, .device small { display: block }
+.no-vram { line-height: 7px }
+dialog.hardware { width: min(980px, 95vw); max-height: 91dvh; margin-block: min(8vh, 66px) auto }
+.hardware[open] { display: flex; flex-direction: column; overflow: hidden }
+.hardware #body { display: flex; flex-direction: column; min-height: 0 }
+.hardware .panel { overflow-y: auto; overscroll-behavior: contain; min-height: 0 }
+.hardware .sections, .hardware .dialog-head { flex-shrink: 0 }
+.hardware .panel h3:first-child { margin-top: 0 }
+.hardware .dialog-head { z-index: 2 }
+.hardware .sections { display: flex; gap: 18px; border-bottom: 1px solid var(--line); margin: 10px 0 17px }
+.sections button { background: none; color: var(--muted); padding: 10px 7px; border-radius: 0; border: 0; border-bottom: 3px solid transparent; font-size: 14px }
+.sections button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); font-weight: 600 }
+.sections button:hover:not(:disabled) { background: #f6fafb; border-color: var(--accent) }
+.panel h3:first-child { margin: 0 }
+.panel p, .panel .scroll { margin-top: 9px }
+.hardware td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; min-width: 5em }
+.hardware td:first-child { color: #1b4968; font-weight: 600 }
+.hardware th { background: #f1f5f8 }
+.hardware tr:hover { background: #f7fafc }
+.hardware .device small { font-size: 12px; font-weight: 400; margin-top: 2px }
+.hardware dl { overflow-wrap: anywhere }
 pre { max-height: 53vh; white-space: pre-wrap; padding: 15px; background: var(--navy); color: #def3f4; font-size: 13px; border-radius: 9px; word-break: break-word }
 dl { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 6px 22px; margin-top: 14px; font-size: 13px }
 dt { color: var(--muted) }
@@ -201,6 +229,15 @@ th { background: #f2f5f8; color: #58687b; font-weight: 550 }
   .dialog-head, #body, #buttons { padding: 15px }
   .search { padding-inline: 9px; min-width: 0 }
   input, select { font-size: 16px }
+  .hardware .sections { gap: 4px; justify-content: space-between; flex-wrap: wrap }
+  .sections button { padding-inline: 3px; font-size: 13px }
+  .storage { padding: 9px 7px; gap: 5px }
+  .hardware td { min-width: 0 }
+  .hardware td:nth-child(2) { text-align: right }
+  .hardware td:nth-child(n+3) { flex-basis: 100%; display: flex; justify-content: space-between; gap: 6px; text-align: right }
+  .hardware td::before { white-space: nowrap }
+  .hardware td:first-child { max-width: 66% }
+  .hardware dl { gap: 7px 14px }
   table, tbody { display: block }
   thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   tr { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 10px; padding: 10px; background: #f4f7fa; border-radius: 8px }
@@ -212,6 +249,8 @@ th { background: #f2f5f8; color: #58687b; font-weight: 550 }
 }
 @media (max-width: 360px) {
   #tabs button { font-size: 12px; padding: 6px 4px }
+  .sections button { font-size: 12px }
+  .storage { font-size: 12px }
   .actions .icon, .search .icon { display: none }
   .resource .gpu { max-width: 120px }
 }
@@ -221,3 +260,59 @@ th { background: #f2f5f8; color: #58687b; font-weight: 550 }
 
 .risk-check { display:flex; align-items:flex-start; gap:10px; line-height:1.6; cursor:pointer }
 .risk-check input { flex: none; width:18px; height:18px; margin:2px 0; accent-color:#087460 }
+
+/* When hosted by Glance, navigation stays inside the workspace. */
+.workbench {
+  --surface: #fff;
+  --soft: #edf5f8;
+  --link: #1a6488;
+  --accent: #087660;
+  --line: #dce6ec;
+  background: #f6f9fa;
+}
+.workbench > header { background: var(--surface); color: var(--ink); border-bottom: 1px solid var(--line) }
+.workbench > header .wrap { gap: clamp(14px, 3vw, 40px) }
+.glance-back { justify-self: start; font-weight: 650; white-space: nowrap }
+.glance-back .icon { color: var(--accent); transform: rotate(180deg) }
+.workbench > header nav a, .workbench > header .account { color: var(--muted) }
+.workbench > header nav a[aria-current], .workbench > header nav a:hover,
+.glance-back:hover { color: var(--accent); border-color: var(--accent) }
+.workbench #logout { color: var(--ink); border-color: var(--line) }
+.workbench #logout:hover { background: var(--soft) }
+.workbench #tabs button[aria-pressed="true"] { background: var(--accent); color: var(--surface) }
+.workbench #tabs button[aria-pressed="true"] span { background: #ffffff2b }
+.workbench .management {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 8px; margin-bottom: 20px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); color: var(--muted); padding: 12px 16px; font-size: 13px;
+}
+.management a { color: var(--link); font-weight: 600 }
+.management a:hover { text-decoration: underline }
+.workbench .actions { display: flex; justify-content: flex-end }
+.workbench .logs { padding-inline: 14px }
+@media (max-width: 650px) {
+  .workbench > header .wrap { gap: 4px }
+}
+@media (prefers-color-scheme: dark) {
+  .workbench {
+    color-scheme: dark;
+    --ink: #e4edf5; --muted: #a7bdca; --line: #304553; --surface: #152533;
+    --soft: #1e3443; --accent: #69dbc4; --link: #8ecff9; --danger: #ffadac;
+    background: #0e1a25;
+  }
+  .workbench :is(article, dialog, .dialog-head, #empty, button, select, .search) {
+    background-color: var(--surface); border-color: var(--line);
+  }
+  .workbench :is(.metric, .gpu, .storage span, .tag, th, #tabs button) { color: var(--muted) }
+  .workbench :is(.host, .link, .storage, .hardware td:first-child) { color: var(--link) }
+  .workbench :is(.resource, .storage, .hardware th, .hardware tr:hover, #tabs span, progress,
+                 button:hover:not(:disabled), select:hover, button:disabled) { background: var(--soft) }
+  .workbench progress::-webkit-progress-bar { background: var(--soft) }
+  .workbench :is(.actions, .machine-foot, .resource .gpu) { border-color: var(--line) }
+  .workbench .ok { color: #86efcf; --tint: #16463f }
+  .workbench .blue { color: #a4d5ff; --tint: #19456b }
+  .workbench .red { --tint: #572b38 }
+  .workbench .idle { color: #c5daeb; --tint: #233f54 }
+  .workbench :is(.warn, .caution) { color: #f4cd88; --tint: #483823 }
+  @media (max-width: 650px) { .workbench tr { background: var(--soft) } }
+}

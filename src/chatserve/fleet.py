@@ -1,11 +1,11 @@
 """Map stable task IDs to registered node entries. No browser-supplied commands."""
 from __future__ import annotations
 
+import fcntl
 import json
 import re
 import sqlite3
 import subprocess
-import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -59,9 +59,9 @@ def remote(directory, node: Node, payload):
 
 
 class Fleet:
-    def __init__(self, directory: Path, registry: dict, transport=remote):
+    def __init__(self, directory: Path, registry: dict, transport=remote, *, read_only=False):
         self.directory = directory
-        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        self.read_only = read_only
         self.transport = transport
         self.nodes = {host: Node(**data) for host, data in registry["nodes"].items()}
         self.tasks = registry["tasks"]
@@ -80,8 +80,10 @@ class Fleet:
                         or not NAME.fullmatch(host) or pair in assigned):
                     raise ValueError("Invalid or duplicate target")
                 assigned.add(pair)
-        self.lock = threading.Lock()
         self.db = self.directory / "operations.sqlite3"
+        if self.read_only:
+            return
+        self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         with closing(sqlite3.connect(self.db)) as con:
             con.executescript("""
                 CREATE TABLE IF NOT EXISTS placement(task TEXT PRIMARY KEY, host TEXT NOT NULL);
@@ -91,13 +93,16 @@ class Fleet:
         self.db.chmod(0o600)
 
     @classmethod
-    def load(cls, home):
+    def load(cls, home, *, read_only=False):
         directory = Path(home) / "chatserve"
-        return cls(directory, json.loads((directory / "nodes.json").read_text()))
+        return cls(directory, json.loads((directory / "nodes.json").read_text()), read_only=read_only)
 
     def current(self, task_id):
-        with closing(sqlite3.connect(self.db)) as con:
-            row = con.execute("SELECT host FROM placement WHERE task=?", (task_id,)).fetchone()
+        try:
+            with closing(sqlite3.connect(self.db.resolve().as_uri() + "?mode=ro", uri=True)) as con:
+                row = con.execute("SELECT host FROM placement WHERE task=?", (task_id,)).fetchone()
+        except sqlite3.Error:
+            raise Refused("暂时无法读取部署目标，请检查独立管理站") from None
         task = self.tasks[task_id]
         host = row[0] if row else task["default"]
         if host not in task["targets"]:
@@ -139,6 +144,9 @@ class Fleet:
             for name, reason in task.get("unavailable", {}).items():
                 targets.append(dict(host=name, available=False, reason=reason, gpus=[]))
             actions = [a for a in task["actions"] if a in row.get("actions", [])]
+            if self.read_only:
+                actions = [a for a in actions if a == "logs"]
+                targets = []
             detail = row.get("detail", "节点不可达或未登记")
             if task.get("note"):
                 detail = f"{detail} · {task['note']}" if detail else task["note"]
@@ -149,6 +157,8 @@ class Fleet:
         return dict(services=services, errors=errors, observed_at=datetime.now(timezone.utc).isoformat())
 
     def invoke(self, task_id, action, *, actor, request_id=None, host=None, expected_host=None, acknowledge_interruption=False):
+        if self.read_only and action != "logs":
+            raise Refused("请前往独立管理站执行操作")
         if task_id not in self.tasks:
             raise Refused("服务未登记")
         task = self.tasks[task_id]
@@ -163,9 +173,12 @@ class Fleet:
             nonce = str(uuid.UUID(str(request_id)))
         except ValueError:
             raise Refused("请求编号无效") from None
-        if not self.lock.acquire(blocking=False):
-            raise Refused("另一项操作正在处理中，请稍后刷新")
-        try:
+        # Protect placement checks through dispatch and audit across local workers.
+        with (self.directory / "operations.lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise Refused("另一项操作正在处理中，请稍后刷新") from None
             current = self.current(task_id)
             if expected_host != current:
                 raise Refused("部署目标已变化，请先刷新")
@@ -205,5 +218,3 @@ class Fleet:
                 finally:
                     with con:
                         con.execute("UPDATE audit SET outcome=? WHERE request=?", (outcome,nonce))
-        finally:
-            self.lock.release()

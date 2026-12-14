@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+from html import escape
 from pathlib import Path
+from string import Template
 from urllib.parse import urlsplit
 
 import bcrypt
@@ -10,7 +12,7 @@ from chatlogin import CallbackBackend, Principal, Role, SQLiteSessionStore, Sess
 from chatlogin.fastapi import CookieSettings, FastAPIAuth
 from chatlogin.ui import LoginUI
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.routing import Host, Router
@@ -52,9 +54,32 @@ def create_app(*, home: Path, origins: list[str], username: str, password_hash: 
     return Router(routes=routes, redirect_slashes=False)
 
 
-def _site(auth: FastAPIAuth, fleet: Fleet, home: Path):
+def _site(auth: FastAPIAuth, fleet: Fleet, home: Path, *, operator: str | None = None,
+          management: str = "", sidebar_html: str = ""):
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
-    app.include_router(auth.router)
+    mounted = operator is not None
+    if not mounted:
+        app.include_router(auth.router)
+    elif not operator or not fleet.read_only:
+        raise ValueError("The mounted console requires a read-only fleet and a named operator.")
+
+    async def reader(request: Request):
+        principal = await auth.current_user(request)
+        if mounted and (principal.user_id != operator or principal.role is not Role.ADMIN):
+            raise HTTPException(403, "仅限已配置的 ChatServe 管理员访问")
+        return principal
+
+    notice = ""
+    if mounted:
+        link = (f'<a href="{escape(management)}" target="_blank" rel="noopener noreferrer">打开 ChatServe ↗</a>'
+                if management else "")
+        notice = f'<div class="management" hidden>在此查看状态与日志。启停和切换部署请前往独立管理站。{link}</div>'
+    html = Template((ASSETS.parent / "index.html").read_text(encoding="utf-8")).substitute(
+        base="/server" if mounted else "", theme="workbench" if mounted else "",
+        brand_class="glance-back" if mounted else "brand", brand_icon="next" if mounted else "node",
+        brand="返回 Glance" if mounted else "ChatServe", tasks="/server/tasks" if mounted else "/",
+        servers="/server/" if mounted else "/servers", management=notice, sidebar=sidebar_html,
+    )
     app.mount("/static", StaticFiles(directory=ASSETS), name="static")
 
     @app.middleware("http")
@@ -77,19 +102,19 @@ def _site(auth: FastAPIAuth, fleet: Fleet, home: Path):
         return {"ok": True}
 
     @app.get("/")
-    @app.get("/servers")
+    @app.get("/tasks" if mounted else "/servers")
     async def page(request: Request):
         try:
-            await auth.current_user(request)
+            await reader(request)
         except HTTPException as exc:
             if exc.status_code != 401:
                 raise
             return RedirectResponse("/auth/?next=" + request.url.path, status_code=303)
-        return FileResponse(ASSETS / "index.html")
+        return HTMLResponse(html)
 
     @app.get("/api/servers")
     async def servers(request: Request):
-        await auth.current_user(request)
+        await reader(request)
         from .snapshot import load_servers
         try:
             return await run_in_threadpool(load_servers, home / "glance/data/server-status.json")
@@ -98,13 +123,16 @@ def _site(auth: FastAPIAuth, fleet: Fleet, home: Path):
 
     @app.get("/api/services")
     async def services(request: Request):
-        await auth.current_user(request)
+        await reader(request)
         return await run_in_threadpool(fleet.statuses)
 
     @app.get("/api/services/{key}/logs")
     async def logs(request: Request, key: str):
-        principal = await auth.current_user(request)
+        principal = await reader(request)
         return await run_in_threadpool(fleet.invoke, key, "logs", actor=principal.user_id)
+
+    if mounted:
+        return app
 
     @app.post("/api/services/{key}/{action}")
     async def operate(request: Request, key: str, action: str):
