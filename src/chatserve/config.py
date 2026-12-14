@@ -22,7 +22,7 @@ class ChatServeConfig(BaseEnvConfig):
         print("ChatServe configuration schema loaded.")
 
 
-def read_config(home: Path | None = None) -> dict:
+def read_config(home: Path | None = None, *, require_glance: bool = False) -> dict:
     paths = get_paths(home)
     store = EnvStore(paths.envs_dir)
     fields = store.load_active(ChatServeConfig)
@@ -33,6 +33,8 @@ def read_config(home: Path | None = None) -> dict:
 
     user, password_hash = value("USERNAME"), value("PASSWORD_HASH")
     mode = value("AUTH", "bcrypt")
+    if require_glance and mode != "glance":
+        raise ValueError("Use the shared Glance operator to mount ChatServe.")
     if mode == "glance":
         from chatglance.config import ChatGlanceConfig
         source = store.load_active(ChatGlanceConfig)

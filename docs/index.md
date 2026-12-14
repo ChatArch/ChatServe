@@ -52,6 +52,20 @@ chatserve web --port 8765
 - 自定义节点可实现同一单行 JSON 协议。节点接收 action（list、logs、start、stop、restart）、服务 id 与写操作 request_id，返回 ok 及 services、logs、message 或 error。节点负责权限、超时、去重、脱敏与业务检查。写请求不自动重试。
 - 使用单进程控制器。操作记录与部署选择位于 `chatserve/operations.sqlite3`，会话独立位于 `tokens/ChatServe/`。提交成功后仍须核对状态。保护这些私有文件，不要加入源码库。
 
+## Glance 工作台
+
+独立站保留 `/` 服务任务和 `/servers` 服务器两页。工作台在同一个 Python 环境中安装 ChatServe、ChatGlance，使用相同的 ChatArch home，将 `CHATSERVE_AUTH` 设为 `glance`。独立站需先初始化 `chatserve/operations.sqlite3`，工作台只读打开该文件。任务状态和日志调用已登记节点，运行账户需要现有的 SSH 密钥和已核验的主机指纹。工作台不加载独立站会话。
+
+每个可信来源使用自己的 ChatLogin `FastAPIAuth`，在主应用注册带登录页的 `/auth` 路由，再挂载子应用。
+
+```python
+from chatserve.integration import create_module
+
+app.mount("/server", create_module(home=home, auth=auth))
+```
+
+`/server/` 展示资源，`/server/tasks` 展示任务和日志。页面与数据 API 都校验 `principal.role` 为 `Role.ADMIN` 且 `principal.user_id` 匹配单个操作员。工作台首页也应先通过上述权限检查，可用 `operator_for(home)` 读取操作员 ID。`CHATSERVE_ORIGINS` 中只有一个与主站主机名共享首段之后域名的 HTTPS 来源时，任务页提供对应的独立管理入口。挂载应用不注册写接口。独立站的写操作通过本机 `chatserve/operations.lock` 文件互斥。
+
 ## Python 接口
 
 ```python

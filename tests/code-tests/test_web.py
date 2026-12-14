@@ -140,3 +140,24 @@ def test_explicit_ack_scope(setup):
     assert c.post("/api/services/inference/stop",json={**data,"acknowledge_interruption":"true"}).status_code == 400
     assert c.post("/api/services/inference/stop",json=data).status_code == 200
     assert calls[-1][1]["acknowledge_interruption"] is True
+
+
+def test_standalone_routes_and_local_write_lock(setup):
+    c, calls, states, fleet, registry = setup
+    login(c)
+    for path in ("/", "/servers"):
+        page = c.get(path)
+        assert page.status_code == 200
+        assert 'href="/servers"' in page.text and 'src="/static/app.js"' in page.text
+        assert "返回 Glance" not in page.text
+    assert c.get("/tasks").status_code == 404
+    other = Fleet(fleet.directory, registry, fleet.transport)
+    first_transport = fleet.transport
+    def while_busy(directory, node, request):
+        with pytest.raises(Refused, match="正在处理中"):
+            other.invoke("inference", "start", actor="test", expected_host="one", request_id=str(uuid4()))
+        return first_transport(directory, node, request)
+    fleet.transport = while_busy
+    fleet.invoke("inference", "start", actor="test", expected_host="one", request_id=str(uuid4()))
+    assert sum(request["action"] == "start" for _, request in calls) == 1
+    other.invoke("inference", "start", actor="test", expected_host="one", request_id=str(uuid4()))

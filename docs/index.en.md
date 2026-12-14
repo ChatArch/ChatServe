@@ -52,6 +52,20 @@ chatserve web --port 8765
 - A custom forced command accepts one JSON line with action (list, logs, start, stop, restart), service id and a request_id for mutations. Reply with ok plus services, logs, message or error. Enforce limits, permissions, redaction, busy checks and deduplication at the node.
 - Selections and operation receipts live in `chatserve/operations.sqlite3`. Session data lives under `tokens/ChatServe/`. Keep both private. Check the resulting state after any submission or timeout.
 
+## Glance workbench
+
+The standalone controller keeps tasks at `/` and inventory at `/servers`. Install ChatServe alongside ChatGlance. Use the same ChatArch home and set `CHATSERVE_AUTH=glance`. Initialize `chatserve/operations.sqlite3` on the controller first. The mount opens it read-only. Task status and logs use the registered SSH keys and verified host keys.
+
+For each trusted origin, register the host ChatLogin `FastAPIAuth` router and login UI at `/auth`, then mount the module.
+
+```python
+from chatserve.integration import create_module
+
+app.mount("/server", create_module(home=home, auth=auth))
+```
+
+Visit `/server/` for inventory and `/server/tasks` for status and logs. Pages and data APIs require a host session with `Role.ADMIN` and the configured operator ID. Apply both checks before showing host summaries too. Use `operator_for(home)` to resolve the operator ID. The tasks page links to the standalone controller when exactly one HTTPS sibling origin in `CHATSERVE_ORIGINS` shares all but the first hostname label. The mount registers no mutation routes. Standalone controller writes use a local `chatserve/operations.lock` file.
+
 ## Python API
 
 ```python

@@ -21,6 +21,8 @@ ChatServe manages registered services with task cards, log views, lifecycle cont
 
 [Configuration and Web setup](docs/index.en.md) · [CLI tree](docs/cli-tree.en.md)
 
+Use `chatserve.integration.create_module` to mount a read-only dashboard at `/server/` in Glance. Only the configured operator with an admin session can open it. Keep lifecycle and placement actions on the standalone controller.
+
 Install this checkout with `pip install .`. Register nodes, verify them with `chatserve status`, then run `chatserve web`.
 
 ## Quick Start

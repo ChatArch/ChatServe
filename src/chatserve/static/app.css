@@ -260,3 +260,59 @@ th { background: #f2f5f8; color: #58687b; font-weight: 550 }
 
 .risk-check { display:flex; align-items:flex-start; gap:10px; line-height:1.6; cursor:pointer }
 .risk-check input { flex: none; width:18px; height:18px; margin:2px 0; accent-color:#087460 }
+
+/* When hosted by Glance, navigation stays inside the workspace. */
+.workbench {
+  --surface: #fff;
+  --soft: #edf5f8;
+  --link: #1a6488;
+  --accent: #087660;
+  --line: #dce6ec;
+  background: #f6f9fa;
+}
+.workbench > header { background: var(--surface); color: var(--ink); border-bottom: 1px solid var(--line) }
+.workbench > header .wrap { gap: clamp(14px, 3vw, 40px) }
+.glance-back { justify-self: start; font-weight: 650; white-space: nowrap }
+.glance-back .icon { color: var(--accent); transform: rotate(180deg) }
+.workbench > header nav a, .workbench > header .account { color: var(--muted) }
+.workbench > header nav a[aria-current], .workbench > header nav a:hover,
+.glance-back:hover { color: var(--accent); border-color: var(--accent) }
+.workbench #logout { color: var(--ink); border-color: var(--line) }
+.workbench #logout:hover { background: var(--soft) }
+.workbench #tabs button[aria-pressed="true"] { background: var(--accent); color: var(--surface) }
+.workbench #tabs button[aria-pressed="true"] span { background: #ffffff2b }
+.workbench .management {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 8px; margin-bottom: 20px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); color: var(--muted); padding: 12px 16px; font-size: 13px;
+}
+.management a { color: var(--link); font-weight: 600 }
+.management a:hover { text-decoration: underline }
+.workbench .actions { display: flex; justify-content: flex-end }
+.workbench .logs { padding-inline: 14px }
+@media (max-width: 650px) {
+  .workbench > header .wrap { gap: 4px }
+}
+@media (prefers-color-scheme: dark) {
+  .workbench {
+    color-scheme: dark;
+    --ink: #e4edf5; --muted: #a7bdca; --line: #304553; --surface: #152533;
+    --soft: #1e3443; --accent: #69dbc4; --link: #8ecff9; --danger: #ffadac;
+    background: #0e1a25;
+  }
+  .workbench :is(article, dialog, .dialog-head, #empty, button, select, .search) {
+    background-color: var(--surface); border-color: var(--line);
+  }
+  .workbench :is(.metric, .gpu, .storage span, .tag, th, #tabs button) { color: var(--muted) }
+  .workbench :is(.host, .link, .storage, .hardware td:first-child) { color: var(--link) }
+  .workbench :is(.resource, .storage, .hardware th, .hardware tr:hover, #tabs span, progress,
+                 button:hover:not(:disabled), select:hover, button:disabled) { background: var(--soft) }
+  .workbench progress::-webkit-progress-bar { background: var(--soft) }
+  .workbench :is(.actions, .machine-foot, .resource .gpu) { border-color: var(--line) }
+  .workbench .ok { color: #86efcf; --tint: #16463f }
+  .workbench .blue { color: #a4d5ff; --tint: #19456b }
+  .workbench .red { --tint: #572b38 }
+  .workbench .idle { color: #c5daeb; --tint: #233f54 }
+  .workbench :is(.warn, .caution) { color: #f4cd88; --tint: #483823 }
+  @media (max-width: 650px) { .workbench tr { background: var(--soft) } }
+}

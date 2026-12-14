@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Added a read-only FastAPI mount for the Glance workbench with per-operator access, host sessions, resource and task views, logs and a link to the standalone controller.
+- Serialized changes to placement and lifecycle state across controller processes sharing a local ChatServe directory.
+
 ## 0.2.1 - 2026-12-13
 
 - Restored drive summaries, block devices and mount sources from ChatGlance snapshots, including unmounted disks and last successful observations.

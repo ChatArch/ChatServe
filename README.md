@@ -21,6 +21,8 @@ ChatServe 用任务卡片管理已登记的多机服务。支持查看日志、�
 
 [配置节点、账号与 Web](docs/index.md) · [CLI 树](docs/cli-tree.md)
 
+个人工作台可以用 `chatserve.integration.create_module` 将只读页面接入 `/server/`。主站会话需同时满足管理员角色和已登记的唯一操作员账号。独立站保留启停、重启和切换部署权限。
+
 从当前源码安装请执行 `pip install .`。先登记节点，再用 `chatserve status` 核对，最后运行 `chatserve web`。
 
 ## 快速开始

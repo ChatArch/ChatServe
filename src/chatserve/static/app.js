@@ -4,10 +4,13 @@ import { diskSummary, driveRows, field } from "./storage.js";
 const auth = createChatLoginClient({ timeoutMs: 20000 });
 const mutations = createChatLoginClient({ timeoutMs: 115000 });
 const $ = selector => document.querySelector(selector);
-const inventory = location.pathname.replace(/\/$/, "") === "/servers";
+const base = document.body.dataset.module;
+const servers = base ? base + "/" : "/servers";
+const tasks = base ? base + "/tasks" : "/";
+const inventory = location.pathname.replace(/\/$/, "") === (base || servers);
 const dialog = $("dialog");
 const grid = $("#grid");
-const login = "/auth/?next=" + (inventory ? "/servers" : "/");
+const login = "/auth/?next=" + (inventory ? servers : tasks);
 const labels = {
   start: "启动", stop: "停止", restart: "重启", logs: "日志", target: "切换服务器",
   running: "运行中", stopped: "已停止", starting: "启动中", stopping: "停止中",
@@ -61,7 +64,7 @@ function errorMessage(e) {
 
 async function api(url, body) {
   const client = body ? mutations : auth;
-  const response = await client.request(url, body ? {
+  const response = await client.request(base + url, body ? {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
   } : {});
   if (response.status === 401) {
@@ -120,7 +123,7 @@ function readLogs(row) {
 
 function hostLink(host) {
   const link = node("a", "host", host, icon("link"));
-  link.href = "/servers#" + encodeURIComponent(host);
+  link.href = servers + "#" + encodeURIComponent(host);
   link.title = "查看 " + host + " 服务器状态";
   return link;
 }
@@ -270,10 +273,13 @@ function taskCard(r) {
   card.append(node("div", "head", identity, pill(labels[state] || labels.unknown, tone[state] || "warn")));
   const resource = node("div", "resource", icon("node"), hostLink(r.host));
   if (r.gpus?.length) resource.append(node("span", "gpu", gpuLabel(r.gpus)));
-  const move = button("切换", () => confirmAction(r, "target"), "switch", "move");
-  move.disabled = stale || !r.targets?.length;
-  move.setAttribute("aria-label", "切换部署服务器");
-  resource.append(move, gpuHint(r.host, r.gpus));
+  if (!base) {
+    const move = button("切换", () => confirmAction(r, "target"), "switch", "move");
+    move.disabled = stale || !r.targets?.length;
+    move.setAttribute("aria-label", "切换部署服务器");
+    resource.append(move);
+  }
+  resource.append(gpuHint(r.host, r.gpus));
   card.append(resource);
   if (r.checkpoint) {
     const path = node("span", "path", r.checkpoint);
@@ -283,7 +289,7 @@ function taskCard(r) {
   const detail = stale ? "上次读取失败，请刷新后再操作。" : r.detail || (actions.length ? "" : "无可用操作");
   card.append(node("p", "details", node("span", "tag", r.manager), detail));
   const buttons = node("div", "actions");
-  for (const act of ["start", "stop", "restart", "logs"]) {
+  for (const act of base ? ["logs"] : ["start", "stop", "restart", "logs"]) {
     const enabled = actions.includes(act) && (act === "logs" || (!stale && (
       (act === "start" && ["stopped", "failed"].includes(state)) ||
       (["stop", "restart"].includes(act) && state === "running"))));
@@ -562,12 +568,18 @@ function schedule() {
   }, inventory ? 300000 : 60000);
 }
 
-document.title = pageTitle + " · ChatServe";
-$("h1").textContent = pageTitle;
-$('nav a[href="' + (inventory ? "/servers" : "/") + '"]').setAttribute("aria-current", "page");
+document.title = pageTitle + (base ? " · Glance" : " · ChatServe");
+if (base) {
+  $(".management").hidden = inventory;
+  const nav = $("header nav");
+  nav.prepend(nav.lastElementChild);
+}
+$("main h1").textContent = pageTitle;
+$('header nav a[href="' + (inventory ? servers : tasks) + '"]').setAttribute("aria-current", "page");
 grid.classList.toggle("machines", inventory);
 $("#hint").textContent = inventory ?
   "刷新会重新读取 ChatGlance 快照。显卡利用率仅代表采集时的状态，启动前仍需核验资源。" :
+  base ? "点击主机名称可查看资源快照。任务状态每分钟自动更新。" :
   "点击主机名称可查看 ChatGlance 快照。剩余显存仅供参考，启动前由节点核验。切换前需停止任务，切换后可手动启动。";
 $("#query").placeholder = inventory ? "搜索主机、GPU、硬盘或挂载点" : "搜索任务或服务器";
 categories.forEach((label, i) => {
