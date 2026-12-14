@@ -23,12 +23,12 @@ ChatServe manages registered services with task cards, log views, lifecycle cont
 
 Use `chatserve.integration.create_module` to mount a read-only dashboard at `/server/` in Glance. Only the configured operator with an admin session can open it. Keep lifecycle and placement actions on the standalone controller.
 
-Install this checkout with `pip install .`. Register nodes, verify them with `chatserve status`, then run `chatserve web`.
+Install ChatServe from PyPI. To reuse a ChatGlance account, run `pip install "chatserve[glance]"` in the same Python environment. Register nodes, verify them with `chatserve status`, then run `chatserve web`.
 
 ## Quick Start
 
 ```bash
-pip install .
+pip install chatserve
 chatserve --version
 chatserve --tree
 chatserve --tree-brief
@@ -40,6 +40,7 @@ Development gates:
 ```bash
 pip install -e ".[dev,docs]"
 python -m pytest -q
+node --test tests/code-tests/storage.test.mjs
 python -m build
 mkdocs build --strict
 ```

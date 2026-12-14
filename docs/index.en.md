@@ -14,12 +14,12 @@ A matching block device supplies the byte size even if `getdevices` omitted it. 
 
 ## Setup
 
-Use Python 3.10+ and OpenSSH. From this checkout run `pip install .`. Paths below are relative to each host's own `$CHATARCH_HOME`, which defaults to `~/.chatarch`.
+Use Python 3.10+ and OpenSSH. Run `pip install chatserve` for the PyPI release or `pip install .` from a checkout. Paths below are relative to each host's own `$CHATARCH_HOME`, which defaults to `~/.chatarch`.
 
 1. Install the matching `chatserve/node.py` from the wheel on a Linux service account. This adapter only needs the standard library. Create an owner-controlled `chatserve/services.json` as shown below.
 2. Keep each dedicated private key under the controller's `chatserve/keys/` with owner-only permissions. Pin host keys. On the node restrict the public key by source with `restrict` and a forced command running `/usr/bin/python3 -I -B /absolute/path/to/node.py`. Disable shells and forwarding.
 3. Write the controller's `chatserve/nodes.json`. Start with logs only. Test an isolated unit before granting start, stop or restart in both files.
-4. Configure ChatServe in ChatEnv with `CHATSERVE_USERNAME`, a bcrypt `CHATSERVE_PASSWORD_HASH` and comma-separated trusted HTTPS origins in `CHATSERVE_ORIGINS`. To reuse one existing ChatGlance operator, install `.[glance]`, select `CHATSERVE_AUTH=glance` and set the unique account username. The default mode is `bcrypt`. Process variables override the active profile in the selected home. Restart the controller after credential changes.
+4. Configure ChatServe in ChatEnv with `CHATSERVE_USERNAME`, a bcrypt `CHATSERVE_PASSWORD_HASH` and comma-separated trusted HTTPS origins in `CHATSERVE_ORIGINS`. To reuse one existing ChatGlance operator, run `pip install "chatserve[glance]"`, select `CHATSERVE_AUTH=glance` and set the unique account username. The default mode is `bcrypt`. Process variables override the active profile in the selected home. Restart the controller after credential changes.
 5. Run a single controller process behind an HTTPS reverse proxy preserving the browser Host. The console binds to loopback. Keep secrets out of logs. The node masks common sensitive patterns and bounds output. Only grant log access to trusted operators.
 
 Node example

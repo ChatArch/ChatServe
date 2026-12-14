@@ -14,12 +14,12 @@
 
 ## 安装与登记
 
-使用 Python 3.10+、OpenSSH 与独立的 ChatArch home。开发分支可从仓库安装 `pip install .`。在以下示例中，控制器与节点各自使用自己的 `$CHATARCH_HOME`，默认 `~/.chatarch`。
+使用 Python 3.10+、OpenSSH 与独立的 ChatArch home。使用 `pip install chatserve` 安装正式版，或在源码目录运行 `pip install .`。在以下示例中，控制器与节点各自使用自己的 `$CHATARCH_HOME`，默认 `~/.chatarch`。
 
 1. 在 Linux 节点以服务所属用户安装同版包或将发行物内的 `chatserve/node.py` 放到 `chatserve/node.py`。此文件只需要 Python 标准库。建立仅该用户可写的 `chatserve/services.json`。
 2. 给控制器生成每节点独立 SSH 密钥，将私钥限制为本人可读，放在控制器的 `chatserve/keys/`。在节点的 authorized_keys 上限制来源，用 `restrict` 和固定命令 `/usr/bin/python3 -I -B /absolute/path/to/node.py`，核对主机指纹。禁止通用终端与端口转发。
 3. 控制器在 `chatserve/nodes.json` 只登记批准的服务与操作。示例仅允许查看日志。测试无业务影响的目标通过后，两端才同时增加所需的 `start`、`stop`、`restart`。部署目标不能复用相同的节点与服务 ID 组合。
-4. 通过 ChatEnv 的 ChatServe 配置设置 `CHATSERVE_USERNAME`、`CHATSERVE_PASSWORD_HASH`（bcrypt）和 `CHATSERVE_ORIGINS`（可信 HTTPS 来源，以逗号分隔）。使用原有 ChatGlance 的单个管理员时可安装 `.[glance]` 并将 `CHATSERVE_AUTH` 设为 `glance`，用户名必须唯一匹配。默认认证模式为 `bcrypt`。服务启动时加载认证配置。进程变量优先于所选 home 的活动 profile；切换账号或轮换凭据后需重启控制器。
+4. 通过 ChatEnv 的 ChatServe 配置设置 `CHATSERVE_USERNAME`、`CHATSERVE_PASSWORD_HASH`（bcrypt）和 `CHATSERVE_ORIGINS`（可信 HTTPS 来源，以逗号分隔）。使用原有 ChatGlance 的单个管理员时可运行 `pip install "chatserve[glance]"` 并将 `CHATSERVE_AUTH` 设为 `glance`，用户名必须唯一匹配。默认认证模式为 `bcrypt`。服务启动时加载认证配置。进程变量优先于所选 home 的活动 profile；切换账号或轮换凭据后需重启控制器。
 5. 运行下方命令，检查部署日志和页面。Web 仅监听回环，反向代理必须传入与浏览器来源一致的 Host。关闭访问日志中的敏感字段，避免把命令行、原始请求与凭据写入业务日志。日志限制行数并过滤常见敏感内容，仍仅面向授权运维人员。
 
 节点登记示例
