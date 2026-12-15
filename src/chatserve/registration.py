@@ -172,6 +172,12 @@ def _write_new(path, content):
             raise
 
 
+def _check_no_placement(db, key):
+    # A manual removal from nodes.json can leave a placement overriding the new default.
+    previous = db.execute("SELECT 1 FROM placement WHERE task=?", (key,)).fetchone()
+    _check(previous is None, "此任务 ID 仍有旧部署记录，请改用新 ID 或由管理员核实")
+
+
 def _apply(fleet, key, task, aliases, actor):
     path = fleet.directory / "nodes.json"
     _check(stat.S_ISREG(path.lstat().st_mode) and stat.S_ISREG(fleet.db.lstat().st_mode),
@@ -187,6 +193,9 @@ def _apply(fleet, key, task, aliases, actor):
     stage = path.with_name(f".nodes.{nonce}.tmp")
     with closing(sqlite3.connect(fleet.db.resolve().as_uri() + "?mode=rw", uri=True)) as db:
         with db:
+            if action == "register":
+                db.execute("BEGIN IMMEDIATE")
+                _check_no_placement(db, key)
             db.execute("INSERT INTO audit(request,actor,task,action,host,outcome) VALUES(?,?,?,?,?,?)",
                        (nonce, actor, key, action, ",".join(aliases), "pending"))
         outcome = "unconfirmed"
@@ -218,5 +227,12 @@ def register(fleet, spec, *, apply=False, actor="cli"):
             raise Refused("无法确认登记表与审计记录，请刷新后核对") from None
     else:
         key, _, aliases = _plan(fleet, spec)
+        if key not in fleet.tasks and fleet.db.exists():
+            try:
+                _check(stat.S_ISREG(fleet.db.lstat().st_mode), "审计库无效")
+                with closing(sqlite3.connect(fleet.db.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+                    _check_no_placement(db, key)
+            except (OSError, sqlite3.Error):
+                raise Refused("无法核实已有部署记录，请检查审计库") from None
     return dict(ok=True, applied=apply, id=key, targets=aliases,
                 message="登记已保存，未启动服务" if apply else "登记预检通过，未写入任何配置")

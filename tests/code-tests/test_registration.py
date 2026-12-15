@@ -112,6 +112,8 @@ def test_register_first_task_with_backup_and_audit(controller):
 
 def test_extension_only_adds_bindings(controller):
     fleet, path, _, _ = controller
+    with closing(sqlite3.connect(fleet.db)) as db, db:
+        db.execute("INSERT INTO placement VALUES ('legacy','one')")
     spec = dict(id="legacy", targets={"two": dict(node="two", id="worker", route="local")})
     with pytest.raises(Refused):
         register(fleet, spec)
@@ -125,6 +127,21 @@ def test_extension_only_adds_bindings(controller):
     assert task["targets"].pop("two") == dict(node="two", id="worker", route="local", priority=50)
     assert task == {**fleet.tasks["legacy"], "unavailable": {"three": "离线"}}
     assert audit(fleet) == [("cli", "legacy", "extend", "two", "accepted")]
+
+
+@pytest.mark.parametrize("old_host", ["retired", "backup", "primary"])
+def test_reused_task_id_does_not_inherit_or_remove_an_old_placement(controller, old_host):
+    fleet, path, _, spec = controller
+    original = path.read_bytes()
+    assert register(fleet, spec)["ok"]
+    with closing(sqlite3.connect(fleet.db)) as db, db:
+        db.execute("INSERT INTO placement VALUES ('demo', ?)", (old_host,))
+    for apply in (False, True):
+        with pytest.raises(Refused, match="旧部署"):
+            register(fleet, spec, apply=apply)
+    assert path.read_bytes() == original and not audit(fleet)
+    with closing(sqlite3.connect(fleet.db)) as db:
+        assert db.execute("SELECT host FROM placement WHERE task='demo'").fetchone() == (old_host,)
 
 
 def test_running_service_must_be_the_new_default(controller):
