@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 - 2026-12-15
+
+- Discover authorized worker entries and preview or save new tasks and additional targets from the CLI or standalone console. Registry updates are serialized, backed up and audited.
+- Compare live candidates, review resource and route limitations, and recheck placement before selecting a stopped target. Selection never starts a service.
+- Validate optional node-local runtime requirements and report GPU capacity. Legacy adapters continue to work with reduced diagnostics.
+
 ## 0.2.2 - 2026-12-15
 
 This release includes the registered service console and storage views from the 0.2.0 and 0.2.1 development builds.
