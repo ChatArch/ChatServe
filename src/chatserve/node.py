@@ -23,6 +23,11 @@ from contextlib import closing
 
 WRITE = {"start", "stop", "restart"}
 ACTIONS = WRITE | {"logs"}
+PATH_REQUIREMENTS = {
+    "files": (Path.is_file, os.R_OK, "所需文件不可读"),
+    "executables": (Path.is_file, os.X_OK, "所需程序不可执行"),
+    "directories": (Path.is_dir, os.R_OK | os.X_OK, "所需目录不可访问"),
+}
 ID = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}")
 UNIT = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._@-]{0,200}\.service")
 ERRORS = (ValueError, KeyError, TypeError, OSError, http.client.HTTPException,
@@ -36,6 +41,33 @@ class Refused(Exception):
 def check(condition, message="节点登记信息无效"):
     if not condition:
         raise Refused(message)
+
+
+def validate_requirements(requirements, gpus):
+    check(isinstance(requirements, dict)
+          and requirements.keys() <= PATH_REQUIREMENTS.keys() | {"min_gpu_memory_mib"})
+    for key in PATH_REQUIREMENTS:
+        paths = requirements.get(key, [])
+        check(isinstance(paths, list) and len(paths) <= 128)
+        for path in paths:
+            check(isinstance(path, str) and path.isprintable() and Path(path).is_absolute()
+                  and ".." not in Path(path).parts and len(path.encode("utf-8")) < 4096)
+    if "min_gpu_memory_mib" in requirements:
+        memory = requirements["min_gpu_memory_mib"]
+        check(gpus and type(memory) is int and 0 < memory < 2**31)
+
+
+def runtime_block(item):
+    """Check registered prerequisites as the service user, without reading or executing them."""
+    requirements = item.get("requirements", {})
+    for key, (matches, mode, message) in PATH_REQUIREMENTS.items():
+        for path in requirements.get(key, []):
+            try:
+                if not matches(Path(path)) or not os.access(path, mode):
+                    return message
+            except OSError:
+                return message
+    return ""
 
 
 def load_registry(path):
@@ -52,6 +84,7 @@ def load_registry(path):
         check(isinstance(item.get("actions", []), list) and set(item.get("actions", [])) <= ACTIONS)
         gpus = item.get("gpus", [])
         check(isinstance(gpus, list) and all(type(i) is int and 0 <= i < 1024 for i in gpus))
+        validate_requirements(item.get("requirements", {}), gpus)
         if "port" in item:
             check(type(item["port"]) is int and 0 < item["port"] < 65536)
         if "probe" in item:
@@ -85,13 +118,21 @@ def run(*args, timeout=5, allow_failure=False):
 
 
 def gpu_usage():
-    """Map physical card index to MiB allocated and active compute process IDs."""
-    rows = run("nvidia-smi", "--query-gpu=index,uuid,memory.used", "--format=csv,noheader,nounits")
+    """Map physical index to (used MiB, compute PIDs, total MiB, free MiB)."""
+    rows = run("nvidia-smi", "--query-gpu=index,uuid,memory.used,memory.total,memory.free",
+               "--format=csv,noheader,nounits")
     stats, index = {}, {}
     for row in rows.stdout.splitlines():
-        number, device, memory = (part.strip() for part in row.split(","))
-        index[device] = int(number)
-        stats[int(number)] = (int(memory), [])
+        number, device, memory, *capacity = (part.strip() for part in row.split(","))
+        card, used = int(number), int(memory)
+        check(card >= 0 and card not in stats and device and device not in index and used >= 0,
+              "GPU 状态未确认")
+        # A legacy three-column reading can block a busy card but cannot prove capacity.
+        total, free = map(int, capacity) if capacity else (None, None)
+        if total is not None:
+            check(total > 0 and used <= total and 0 <= free <= total, "GPU 显存状态未确认")
+        index[device] = card
+        stats[card] = (used, [], total, free)
     pids = run("nvidia-smi", "--query-compute-apps=gpu_uuid,pid", "--format=csv,noheader,nounits")
     for row in pids.stdout.splitlines():
         device, pid = (part.strip() for part in row.split(","))
@@ -100,10 +141,16 @@ def gpu_usage():
 
 
 def gpu_block(item, stats, owned=None):
+    minimum = item.get("requirements", {}).get("min_gpu_memory_mib")
     for i in item.get("gpus", []):
         if i not in stats:
             return f"GPU {i} 状态未确认"
-        memory, pids = stats[i]
+        memory, pids = stats[i][:2]
+        if minimum:
+            if len(stats[i]) < 3 or stats[i][2] is None:
+                return f"GPU {i} 总显存未确认"
+            if stats[i][2] < minimum:
+                return f"GPU {i} 总显存不足 {minimum} MiB"
         if (pids and not (owned and all(owned(p) for p in pids))) or (not pids and memory > 256):
             return f"GPU {i} 已占用 {memory} MiB"
     return ""
@@ -189,22 +236,40 @@ def describe(item, stats):
     result = {k: item[k] for k in ("id", "name", "manager")}
     cards = item.get("gpus", [])
     actions = set(item.get("actions", []))
+    result["declared_actions"] = sorted(actions)
     try:
-        state, _ = inspect(item)
+        state, owner = inspect(item)
         detail = "尚未确认服务就绪" if state == "starting" else ""
     except (Refused, *ERRORS) as exc:
         state = "unknown"
         detail = str(exc) if isinstance(exc, Refused) else "未能确认服务状态"
-    block = gpu_block(item, stats)
-    if state in ("stopped", "failed") and block:
-        detail = block
+    confirmed = state in ("running", "stopped", "failed")
+    checks = [dict(key="service", ok=confirmed, detail="服务状态已确认" if confirmed else detail or "状态未确认")]
+    if "port" in item:
+        checks.append(dict(key="port", ok=confirmed, detail=(
+            "端口归属已确认" if state == "running" else "端口空闲" if confirmed else "端口状态未确认")))
+    block = runtime_block(item)
+    if any(item.get("requirements", {}).get(key) for key in PATH_REQUIREMENTS):
+        checks.append(dict(key="runtime", ok=not block, detail=block or "文件、程序及目录检查通过"))
+    if cards:
+        try:
+            owned = (lambda pid: belongs(owner, pid)) if state == "running" else None
+            gpu_error = gpu_block(item, stats, owned)
+        except (Refused, *ERRORS):
+            gpu_error = "GPU 进程归属未确认"
+        checks.append(dict(key="gpu", ok=not gpu_error, detail=gpu_error or "GPU 检查通过"))
+        if all(n in stats and len(stats[n]) == 4 and stats[n][3] is not None for n in cards):
+            result["gpu_free_mib"] = min(stats[n][3] for n in cards)
+        block = block or gpu_error
+    if block:
+        detail = detail or block
         actions -= {"start", "restart"}
     elif not detail and cards:
         detail = " · ".join(f"GPU {n} {stats[n][0]} MiB" if n in stats
                             else f"GPU {n} 未知" for n in cards)
-    if state not in ("running", "stopped", "failed"):
+    if not confirmed:
         actions -= WRITE
-    result.update(state=state, detail=detail, gpus=cards, actions=sorted(actions),
+    result.update(state=state, detail=detail, gpus=cards, checks=checks, actions=sorted(actions),
                   can_start=not block and state in ("stopped", "failed") and "start" in actions)
     return result
 
@@ -250,12 +315,18 @@ def ensure_idle(item):
           "服务仍有连接，请稍后再试")
 
 
+def require_startable(item, owned=None):
+    block = runtime_block(item)
+    check(not block, block)
+    if item.get("gpus"):
+        block = gpu_block(item, gpu_usage(), owned)
+        check(not block, block)
+
+
 def start(item):
     state, _ = inspect(item)
     check(state in ("stopped", "failed"), "启动前未确认服务已停止")
-    if item.get("gpus"):
-        block = gpu_block(item, gpu_usage())
-        check(not block, block)
+    require_startable(item)
     if item["manager"] == "systemd-user":
         run("systemctl", "--user", "--no-block", "start", item["unit"])
     else:
@@ -293,9 +364,8 @@ def change(item, action):
     if action == "start":
         return start(item)
     check(state == "running", "仅可停止或重启已确认运行的服务")
-    if action == "restart" and item.get("gpus"):
-        block = gpu_block(item, gpu_usage(), lambda pid: belongs(owner, pid))
-        check(not block, block)
+    if action == "restart":
+        require_startable(item, lambda pid: belongs(owner, pid))
     stop(item, owner)
     if action == "restart":
         try:
