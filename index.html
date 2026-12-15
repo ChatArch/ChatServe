@@ -1,0 +1,699 @@
+
+<!doctype html>
+<html lang="zh" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://arch.gh.wzhecnu.cn/ChatServe/">
+      
+      
+      
+        <link rel="next" href="cli-tree/">
+      
+      
+      <link rel="icon" href="assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.6.23">
+    
+    
+      
+        <title>ChatServe 文档</title>
+      
+    
+    
+      <link rel="stylesheet" href="assets/stylesheets/main.84d31ad4.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL(".",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#chatserve" class="md-skip">
+          跳转至
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="页眉">
+    <a href="." title="ChatServe 文档" class="md-header__button md-logo" aria-label="ChatServe 文档" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            ChatServe 文档
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              首页
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="选择当前语言">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="/ChatServe/" hreflang="zh" class="md-select__link">
+              中文
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="/ChatServe/en/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="搜索" placeholder="搜索" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="查找">
+        
+        <button type="reset" class="md-search__icon md-icon" title="清空当前内容" aria-label="清空当前内容" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            正在初始化搜索引擎
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/ChatArch/ChatServe" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    ChatArch/ChatServe
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="导航栏" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="." title="ChatServe 文档" class="md-nav__button md-logo" aria-label="ChatServe 文档" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    ChatServe 文档
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/ChatArch/ChatServe" title="前往仓库" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    ChatArch/ChatServe
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    首页
+    
+  </span>
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="." class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    首页
+    
+  </span>
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      服务任务
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      服务器
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      安装与登记
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      服务适配与安全
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#glance" class="md-nav__link">
+    <span class="md-ellipsis">
+      Glance 工作台
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#python" class="md-nav__link">
+    <span class="md-ellipsis">
+      Python 接口
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      注册服务与部署预检
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    命令与接口
+    
+  </span>
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            命令与接口
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="cli-tree/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    CLI 树
+    
+  </span>
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="目录">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      目录
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      服务任务
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      服务器
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      安装与登记
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      服务适配与安全
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#glance" class="md-nav__link">
+    <span class="md-ellipsis">
+      Glance 工作台
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#python" class="md-nav__link">
+    <span class="md-ellipsis">
+      Python 接口
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      注册服务与部署预检
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="chatserve">ChatServe</h1>
+<h2 id="_1">服务任务</h2>
+<p>一个任务可以在多个预先登记的节点上运行。页面上的操作取决于控制器和节点两处的授权。选择一张卡片即可查看近期日志或请求启动、停止、重启。切换服务器时，所有登记目标都需要确认已停止。切换结果保存在控制器上，需要再次手动启动。共享权重可以复用，解释器、端口、启动参数、GPU 选择和客户端路由仍由各部署维护。</p>
+<h2 id="_2">服务器</h2>
+<p><code>/servers</code> 只读展示同机 ChatGlance 已发布的 <code>glance/data/server-status.json</code>。失联机器会保留上次成功时间。页面刷新不会触发采集，任何启停操作都由节点重新检查。没有快照时，任务页仍能工作。</p>
+<p>点击服务器卡片上的硬盘数量，查看硬盘型号、总线、容量、通电时间、逻辑卷与挂载目录。可搜索型号、设备名和路径。卡片上的总容量按 <code>lsblk</code> 中名称唯一的 <code>disk</code> 统计。分区、逻辑卷和网络挂载不计入整盘容量。实际可用空间请看「挂载目录」，其中列出挂载点、设备或 NFS 来源、文件系统、容量和使用率。「块设备」保留未挂载的设备和分区。</p>
+<p>当 <code>getdevices</code> 缺少容量时，页面优先使用同名块设备的字节数。无法确认的数据以短横线显示。服务器离线时，历史硬件数据会标明最后成功时间。</p>
+<h2 id="_3">安装与登记</h2>
+<p>使用 Python 3.10+、OpenSSH 与独立的 ChatArch home。使用 <code>pip install chatserve</code> 安装正式版，或在源码目录运行 <code>pip install .</code>。在以下示例中，控制器与节点各自使用自己的 <code>$CHATARCH_HOME</code>，默认 <code>~/.chatarch</code>。</p>
+<ol>
+<li>在 Linux 节点以服务所属用户安装同版包或将发行物内的 <code>chatserve/node.py</code> 放到 <code>chatserve/node.py</code>。此文件只需要 Python 标准库。建立仅该用户可写的 <code>chatserve/services.json</code>。</li>
+<li>给控制器生成每节点独立 SSH 密钥，将私钥限制为本人可读，放在控制器的 <code>chatserve/keys/</code>。在节点的 authorized_keys 上限制来源，用 <code>restrict</code> 和固定命令 <code>/usr/bin/python3 -I -B /absolute/path/to/node.py</code>，核对主机指纹。禁止通用终端与端口转发。</li>
+<li>控制器在 <code>chatserve/nodes.json</code> 只登记批准的服务与操作。示例仅允许查看日志。测试无业务影响的目标通过后，两端才同时增加所需的 <code>start</code>、<code>stop</code>、<code>restart</code>。部署目标不能复用相同的节点与服务 ID 组合。</li>
+<li>通过 ChatEnv 的 ChatServe 配置设置 <code>CHATSERVE_USERNAME</code>、<code>CHATSERVE_PASSWORD_HASH</code>（bcrypt）和 <code>CHATSERVE_ORIGINS</code>（可信 HTTPS 来源，以逗号分隔）。使用原有 ChatGlance 的单个管理员时可运行 <code>pip install "chatserve[glance]"</code> 并将 <code>CHATSERVE_AUTH</code> 设为 <code>glance</code>，用户名必须唯一匹配。默认认证模式为 <code>bcrypt</code>。服务启动时加载认证配置。进程变量优先于所选 home 的活动 profile；切换账号或轮换凭据后需重启控制器。</li>
+<li>运行下方命令，检查部署日志和页面。Web 仅监听回环，反向代理必须传入与浏览器来源一致的 Host。关闭访问日志中的敏感字段，避免把命令行、原始请求与凭据写入业务日志。日志限制行数并过滤常见敏感内容，仍仅面向授权运维人员。</li>
+</ol>
+<p>节点登记示例</p>
+<pre><code class="language-json">{&quot;services&quot;:[{&quot;id&quot;:&quot;worker&quot;,&quot;name&quot;:&quot;Demo&quot;,&quot;manager&quot;:&quot;systemd-user&quot;,&quot;unit&quot;:&quot;demo.service&quot;,&quot;actions&quot;:[&quot;logs&quot;]}]}
+</code></pre>
+<p>控制器示例</p>
+<pre><code class="language-json">{
+  &quot;nodes&quot;:{&quot;edge&quot;:{&quot;host&quot;:&quot;node.example.org&quot;,&quot;user&quot;:&quot;operator&quot;,&quot;port&quot;:22,&quot;key&quot;:&quot;edge&quot;}},
+  &quot;tasks&quot;:{&quot;example&quot;:{&quot;name&quot;:&quot;Demo&quot;,&quot;default&quot;:&quot;edge&quot;,&quot;actions&quot;:[&quot;logs&quot;],
+    &quot;targets&quot;:{&quot;edge&quot;:{&quot;node&quot;:&quot;edge&quot;,&quot;id&quot;:&quot;worker&quot;}}}}
+}
+</code></pre>
+<pre><code class="language-bash">chatserve --tree
+chatserve --tree-brief
+chatserve status
+chatserve web --port 8765
+</code></pre>
+<h2 id="_4">服务适配与安全</h2>
+<ul>
+<li>systemd 用户单元使用 systemctl 与 journalctl。tmux 适配需要登记 session、pane_command、launcher、arg、log、port 和可选 cleanup，脚本与日志使用绝对路径。仅支持受信脚本，单会话单面板。停止时验证归属并发送中断，不自动强杀。</li>
+<li>需要显卡时配置 <code>gpus</code> 数字列表。模型可登记 <code>port</code>、<code>probe: vllm</code> 与 <code>model</code>，语音使用 <code>probe: voice</code> 与 <code>provider</code>。不确定卡位、实例身份或队列时限制操作。通用单元只提供进程级语义，业务排空需要服务配合。</li>
+<li>自定义节点可实现同一单行 JSON 协议。节点接收 action（list、logs、start、stop、restart）、服务 id 与写操作 request_id，返回 ok 及 services、logs、message 或 error。节点负责权限、超时、去重、脱敏与业务检查。写请求不自动重试。</li>
+<li>使用单进程控制器。操作记录与部署选择位于 <code>chatserve/operations.sqlite3</code>，会话独立位于 <code>tokens/ChatServe/</code>。提交成功后仍须核对状态。保护这些私有文件，不要加入源码库。</li>
+</ul>
+<h2 id="glance">Glance 工作台</h2>
+<p>独立站保留 <code>/</code> 服务任务和 <code>/servers</code> 服务器两页。工作台在同一个 Python 环境中安装 ChatServe、ChatGlance，使用相同的 ChatArch home，将 <code>CHATSERVE_AUTH</code> 设为 <code>glance</code>。独立站需先初始化 <code>chatserve/operations.sqlite3</code>，工作台只读打开该文件。任务状态和日志调用已登记节点，运行账户需要现有的 SSH 密钥和已核验的主机指纹。工作台不加载独立站会话。</p>
+<p>每个可信来源使用自己的 ChatLogin <code>FastAPIAuth</code>，在主应用注册带登录页的 <code>/auth</code> 路由，再挂载子应用。</p>
+<pre><code class="language-python">from chatserve.integration import create_module
+
+app.mount(&quot;/server&quot;, create_module(home=home, auth=auth))
+</code></pre>
+<p><code>/server/</code> 展示资源，<code>/server/tasks</code> 展示任务和日志。页面与数据 API 都校验 <code>principal.role</code> 为 <code>Role.ADMIN</code> 且 <code>principal.user_id</code> 匹配单个操作员。工作台首页也应先通过上述权限检查，可用 <code>operator_for(home)</code> 读取操作员 ID。<code>CHATSERVE_ORIGINS</code> 中只有一个与主站主机名共享首段之后域名的 HTTPS 来源时，任务页提供对应的独立管理入口。挂载应用不注册写接口。独立站的写操作通过本机 <code>chatserve/operations.lock</code> 文件互斥。</p>
+<h2 id="python">Python 接口</h2>
+<pre><code class="language-python">from chatenv import get_paths
+from chatserve.fleet import Fleet
+from chatserve.snapshot import load_servers
+
+home = get_paths().home_dir
+services = Fleet.load(home).statuses()
+servers = load_servers(home / &quot;glance/data/server-status.json&quot;)
+</code></pre>
+<p>详见 <a href="cli-tree/">CLI 树</a>。</p>
+<h2 id="_5">注册服务与部署预检</h2>
+<p>节点管理员先配置受限 SSH、工作单元和 <code>services.json</code>，控制器只需要可信的 <code>nodes</code> 和空的 <code>"tasks": {}</code> 就能开始。独立管理站的「注册服务」列出尚未绑定的条目。可新建任务或追加目标，预览后确认。变更会备份到同目录的 <code>nodes.json.&lt;UUID&gt;.bak</code> 并记录审计。当前控制器自动重新加载清单。只读工作台不提供这组接口。</p>
+<p>例如两个节点均已授权 <code>worker</code> 的启动、停止和日志。将以下内容保存到私有目录的 <code>worker.json</code>。<code>targets</code> 的键是部署别名，同一节点上的不同实例可以各用一个别名。</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;inference&quot;, &quot;name&quot;: &quot;Inference&quot;, &quot;default&quot;: &quot;east&quot;,
+  &quot;actions&quot;: [&quot;start&quot;, &quot;stop&quot;, &quot;logs&quot;],
+  &quot;targets&quot;: {
+    &quot;east&quot;: {&quot;node&quot;: &quot;east&quot;, &quot;id&quot;: &quot;worker&quot;, &quot;priority&quot;: 20, &quot;route&quot;: &quot;verified&quot;},
+    &quot;west&quot;: {&quot;node&quot;: &quot;west&quot;, &quot;id&quot;: &quot;worker&quot;, &quot;priority&quot;: 40, &quot;route&quot;: &quot;local&quot;}
+  }
+}
+</code></pre>
+<pre><code class="language-bash">chatserve discover
+chatserve register worker.json
+chatserve register worker.json --apply
+chatserve preflight inference
+chatserve select inference --expected-host east --target west
+</code></pre>
+<ul>
+<li>追加目标只传 <code>{"id":"inference","extend":true,"targets":{"north":{"node":"north","id":"worker"}}}</code>。新增的备用实例必须停机。不能改写已有绑定，不能通过表单指定命令、密钥或机器地址。新旧适配器分别依据声明权限与当前可用动作限制注册。</li>
+<li>预检通过节点实时查询核对所有副本。运行、过渡、异常或失联时暂停推荐。目标须已停且允许启动。GPU 任务不自动推荐未声明卡位或缺少可启动性检查的实例。优先选择已核实入口，再按优先级升序（0–100，默认 50）、单卡最少可用显存降序、当前目标和别名排序。</li>
+<li><code>route</code> 是管理员声明。<code>verified</code> 表示已核实客户端入口，<code>local</code> 表示仅本机访问，默认 <code>unknown</code> 表示待确认。预检不发业务请求、不占卡。返回的 <code>recommended</code> 可为空。选择只更新位置，写入前重查，之后需要单独启动并验证访问路径。没有自动迁移正在运行的服务。</li>
+<li>在每个 Linux 节点使用 0.3.0 的适配器，在单项服务中按需增加以下字段。路径须为绝对路径，文件须可读、程序须可执行、目录须可读且能进入。显存下限针对所选每张卡的总容量。启动和重启会重复检查。检查不安装依赖、不执行探测脚本、不读取文件内容。未声明的依赖和旧节点缺少的检查结果需要另行核实。</li>
+</ul>
+<pre><code class="language-json">{
+  &quot;gpus&quot;: [0],
+  &quot;requirements&quot;: {
+    &quot;files&quot;: [&quot;/srv/models/example/config.json&quot;],
+    &quot;executables&quot;: [&quot;/home/operator/.chatarch/venvs/example/bin/python&quot;],
+    &quot;directories&quot;: [&quot;/srv/models/example&quot;],
+    &quot;min_gpu_memory_mib&quot;: 16384
+  }
+}
+</code></pre>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  回到页面顶部
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      <script id="__config" type="application/json">{"base": ".", "features": ["navigation.sections", "navigation.top", "search.highlight", "content.code.copy"], "search": "assets/javascripts/workers/search.973d3a69.min.js", "tags": null, "translations": {"clipboard.copied": "\u5df2\u590d\u5236", "clipboard.copy": "\u590d\u5236", "search.result.more.one": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.more.other": "\u5728\u8be5\u9875\u4e0a\u8fd8\u6709 # \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.none": "\u6ca1\u6709\u627e\u5230\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.one": "\u627e\u5230 1 \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.other": "# \u4e2a\u7b26\u5408\u6761\u4ef6\u7684\u7ed3\u679c", "search.result.placeholder": "\u952e\u5165\u4ee5\u5f00\u59cb\u641c\u7d22", "search.result.term.missing": "\u7f3a\u5c11", "select.version": "\u9009\u62e9\u5f53\u524d\u7248\u672c"}, "version": null}</script>
+    
+    
+      <script src="assets/javascripts/bundle.f55a23d4.min.js"></script>
+      
+    
+  </body>
+</html>
