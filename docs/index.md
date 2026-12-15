@@ -79,3 +79,45 @@ servers = load_servers(home / "glance/data/server-status.json")
 ```
 
 详见 [CLI 树](cli-tree.md)。
+
+## 注册服务与部署预检
+
+节点管理员先配置受限 SSH、工作单元和 `services.json`，控制器只需要可信的 `nodes` 和空的 `"tasks": {}` 就能开始。独立管理站的「注册服务」列出尚未绑定的条目。可新建任务或追加目标，预览后确认。变更会备份到同目录的 `nodes.json.<UUID>.bak` 并记录审计。当前控制器自动重新加载清单。只读工作台不提供这组接口。
+
+例如两个节点均已授权 `worker` 的启动、停止和日志。将以下内容保存到私有目录的 `worker.json`。`targets` 的键是部署别名，同一节点上的不同实例可以各用一个别名。
+
+```json
+{
+  "id": "inference", "name": "Inference", "default": "east",
+  "actions": ["start", "stop", "logs"],
+  "targets": {
+    "east": {"node": "east", "id": "worker", "priority": 20, "route": "verified"},
+    "west": {"node": "west", "id": "worker", "priority": 40, "route": "local"}
+  }
+}
+```
+
+```bash
+chatserve discover
+chatserve register worker.json
+chatserve register worker.json --apply
+chatserve preflight inference
+chatserve select inference --expected-host east --target west
+```
+
+- 追加目标只传 `{"id":"inference","extend":true,"targets":{"north":{"node":"north","id":"worker"}}}`。新增的备用实例必须停机。不能改写已有绑定，不能通过表单指定命令、密钥或机器地址。新旧适配器分别依据声明权限与当前可用动作限制注册。
+- 预检通过节点实时查询核对所有副本。运行、过渡、异常或失联时暂停推荐。目标须已停且允许启动。GPU 任务不自动推荐未声明卡位或缺少可启动性检查的实例。优先选择已核实入口，再按优先级升序（0–100，默认 50）、单卡最少可用显存降序、当前目标和别名排序。
+- `route` 是管理员声明。`verified` 表示已核实客户端入口，`local` 表示仅本机访问，默认 `unknown` 表示待确认。预检不发业务请求、不占卡。返回的 `recommended` 可为空。选择只更新位置，写入前重查，之后需要单独启动并验证访问路径。没有自动迁移正在运行的服务。
+- 在每个 Linux 节点使用 0.3.0 的适配器，在单项服务中按需增加以下字段。路径须为绝对路径，文件须可读、程序须可执行、目录须可读且能进入。显存下限针对所选每张卡的总容量。启动和重启会重复检查。检查不安装依赖、不执行探测脚本、不读取文件内容。未声明的依赖和旧节点缺少的检查结果需要另行核实。
+
+```json
+{
+  "gpus": [0],
+  "requirements": {
+    "files": ["/srv/models/example/config.json"],
+    "executables": ["/home/operator/.chatarch/venvs/example/bin/python"],
+    "directories": ["/srv/models/example"],
+    "min_gpu_memory_mib": 16384
+  }
+}
+```

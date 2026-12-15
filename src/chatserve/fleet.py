@@ -8,10 +8,12 @@ import sqlite3
 import subprocess
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
+
+from .preflight import ROUTES, plan
 
 NAME = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}")
 ACTIONS = {"start", "stop", "restart", "logs"}
@@ -61,12 +63,14 @@ def remote(directory, node: Node, payload):
 class Fleet:
     def __init__(self, directory: Path, registry: dict, transport=remote, *, read_only=False):
         self.directory = directory
+        self.registry = registry
+        self._source = None
         self.read_only = read_only
         self.transport = transport
         self.nodes = {host: Node(**data) for host, data in registry["nodes"].items()}
         self.tasks = registry["tasks"]
-        if not 1 <= len(self.nodes) <= 16 or not self.tasks:
-            raise ValueError("Register 1–16 nodes and at least one task")
+        if not 1 <= len(self.nodes) <= 16 or not isinstance(self.tasks, dict):
+            raise ValueError("Register 1–16 nodes and a task mapping")
         assigned = set()
         for key, task in self.tasks.items():
             targets = task["targets"]
@@ -75,6 +79,10 @@ class Fleet:
             if not set(task["actions"]) <= ACTIONS:
                 raise ValueError("Invalid actions")
             for host, binding in targets.items():
+                priority = binding.get("priority", 50)
+                if (type(priority) is not int or not 0 <= priority <= 100
+                        or binding.get("route", "unknown") not in ROUTES):
+                    raise ValueError("Invalid placement policy")
                 pair = (binding["node"], binding["id"])
                 if (pair[0] not in self.nodes or not NAME.fullmatch(pair[1])
                         or not NAME.fullmatch(host) or pair in assigned):
@@ -95,7 +103,51 @@ class Fleet:
     @classmethod
     def load(cls, home, *, read_only=False):
         directory = Path(home) / "chatserve"
-        return cls(directory, json.loads((directory / "nodes.json").read_text()), read_only=read_only)
+        from .registration import loads_unique
+        source = (directory / "nodes.json").read_bytes()
+        fleet = cls(directory, loads_unique(source), read_only=read_only)
+        fleet._source = source
+        return fleet
+
+    def refreshed(self):
+        """Keep each request on one immutable registry snapshot, across Web workers."""
+        try:
+            if self._source is None or (self.directory / "nodes.json").read_bytes() == self._source:
+                return self
+            fresh = type(self).load(self.directory.parent, read_only=self.read_only)
+            fresh.transport = self.transport
+            return fresh
+        except (KeyError, TypeError, OSError, ValueError, sqlite3.Error):
+            raise Refused("无法重新加载服务登记表") from None
+
+    def ensure_current_registry(self):
+        if self._source is None:
+            return
+        try:
+            if (self.directory / "nodes.json").read_bytes() == self._source:
+                return
+        except OSError:
+            pass
+        raise Refused("登记表已变化，请刷新后重试")
+
+    @contextmanager
+    def operation_lock(self):
+        if self.read_only:
+            raise Refused("请前往独立管理站执行操作")
+        with (self.directory / "operations.lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                raise Refused("另一项操作正在处理中，请稍后刷新") from None
+            self.ensure_current_registry()
+            yield
+
+    def preflight(self, key):
+        if key not in self.tasks:
+            raise Refused("服务未登记")
+        task = self.tasks[key]
+        values = self.inspect({b["node"] for b in task["targets"].values()})
+        return plan(key, task, self.current(key), values)
 
     def current(self, task_id):
         try:
@@ -133,17 +185,12 @@ class Fleet:
         for key, task in self.tasks.items():
             host = self.current(key)
             row = self.entry(values, task["targets"][host])
-            targets = []
-            for name, binding in task["targets"].items():
-                other = self.entry(values, binding)
-                movable = other.get("state") == "stopped"
-                targets.append(dict(host=name, available=movable,
-                                    reason=other.get("detail", "") if movable else
-                                    ("目标已有任务或状态未确认" if other else "节点不可达或未登记"),
-                                    gpus=other.get("gpus", [])))
-            for name, reason in task.get("unavailable", {}).items():
-                targets.append(dict(host=name, available=False, reason=reason, gpus=[]))
-            actions = [a for a in task["actions"] if a in row.get("actions", [])]
+            report = plan(key, task, host, values)
+            targets = [dict(host=t["host"], node=t["node"], route=t["route"],
+                            available=report["can_switch"] and t["eligible"],
+                            reason=t["reason"], gpus=t["gpus"]) for t in report["targets"]]
+            advertised = row.get("actions")
+            actions = [a for a in task["actions"] if isinstance(advertised, list) and a in advertised]
             if self.read_only:
                 actions = [a for a in actions if a == "logs"]
                 targets = []
@@ -174,11 +221,7 @@ class Fleet:
         except ValueError:
             raise Refused("请求编号无效") from None
         # Protect placement checks through dispatch and audit across local workers.
-        with (self.directory / "operations.lock").open("a") as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise Refused("另一项操作正在处理中，请稍后刷新") from None
+        with self.operation_lock():
             current = self.current(task_id)
             if expected_host != current:
                 raise Refused("部署目标已变化，请先刷新")
@@ -194,13 +237,18 @@ class Fleet:
                 outcome = "unconfirmed"
                 try:
                     if action == "target":
-                        bindings = task["targets"]
-                        values = self.inspect({b["node"] for b in bindings.values()})
-                        if any(self.entry(values, b).get("state") != "stopped" for b in bindings.values()):
+                        report = self.preflight(task_id)
+                        choice = next(t for t in report["targets"] if t["host"] == host)
+                        if not choice["eligible"]:
+                            raise Refused(choice["reason"])
+                        if not report["can_switch"]:
                             raise Refused("切换前需确认此任务在所有已登记节点上均已停止")
+                        self.ensure_current_registry()
                         with con:
                             con.execute("INSERT OR REPLACE INTO placement VALUES(?,?)", (task_id, host))
-                        message = "部署目标已切换，任务仍处于停止状态"
+                            con.execute("UPDATE audit SET outcome='accepted' WHERE request=?", (nonce,))
+                        outcome = "accepted"
+                        return dict(ok=True, message="部署目标已切换，任务仍处于停止状态")
                     else:
                         binding = task["targets"][current]
                         if action in ("start","restart") and len(task["targets"]) > 1:
@@ -211,6 +259,7 @@ class Fleet:
                         payload = {"action": action, "id": binding["id"], "request_id": nonce}
                         if acknowledge_interruption:
                             payload["acknowledge_interruption"] = True
+                        self.ensure_current_registry()
                         result = self.transport(self.directory, self.nodes[binding["node"]], payload)
                         message = str(result.get("message", "请求已提交"))[:500]
                     outcome = "accepted"

@@ -79,3 +79,45 @@ servers = load_servers(home / "glance/data/server-status.json")
 ```
 
 See the [CLI tree](cli-tree.en.md).
+
+## Registration and placement
+
+Configure restricted SSH, the service unit and `services.json` on each node first. A trusted `nodes` mapping with `"tasks": {}` is sufficient to get started. Use **Register service** in the standalone console to preview and confirm a new task or extend its targets. The controller saves a sibling `nodes.json.<UUID>.bak` and an audit event and reloads the registry. These endpoints are absent from the read-only workbench.
+
+Suppose both nodes authorize start, stop and logs for `worker`. Store the example below as a private `worker.json`. Each target key is a deployment alias, so one node can host several distinct targets.
+
+```json
+{
+  "id": "inference", "name": "Inference", "default": "east",
+  "actions": ["start", "stop", "logs"],
+  "targets": {
+    "east": {"node": "east", "id": "worker", "priority": 20, "route": "verified"},
+    "west": {"node": "west", "id": "worker", "priority": 40, "route": "local"}
+  }
+}
+```
+
+```bash
+chatserve discover
+chatserve register worker.json
+chatserve register worker.json --apply
+chatserve preflight inference
+chatserve select inference --expected-host east --target west
+```
+
+- To append a stopped target, pass `{"id":"inference","extend":true,"targets":{"north":{"node":"north","id":"worker"}}}`. Existing bindings cannot be overwritten. The form accepts no commands, secrets or connection settings. The node's declared actions bound registration permissions. Legacy nodes use currently advertised actions.
+- Preflight queries every registered deployment. Active, transitioning, failed or unavailable copies block recommendations. Candidates must be stopped and permit start. For GPU tasks the planner skips targets without declared devices or GPU readiness evidence. It prefers verified routes, then lower priority numbers (0–100, default 50), higher minimum free memory across assigned cards, the current target and finally alias order.
+- `route` is an operator declaration. Use `verified` for a verified caller path, `local` for local-only access or `unknown` (default) when unverified. Preflight sends no application requests and reserves no resources. A null `recommended` means no recommendation. Selection rechecks before saving placement. Start separately and verify the caller path. Running workloads and traffic stay in place.
+- With the 0.3.0 Linux adapter, add these optional fields to an individual service entry. Use absolute paths to readable files, executable programs and readable, searchable directories. The memory floor applies to total capacity on each assigned card. Start and restart recheck prerequisites. The adapter does not install dependencies, execute probes from the manifest or read file contents. Verify undeclared prerequisites and missing reports from legacy nodes separately.
+
+```json
+{
+  "gpus": [0],
+  "requirements": {
+    "files": ["/srv/models/example/config.json"],
+    "executables": ["/home/operator/.chatarch/venvs/example/bin/python"],
+    "directories": ["/srv/models/example"],
+    "min_gpu_memory_mib": 16384
+  }
+}
+```

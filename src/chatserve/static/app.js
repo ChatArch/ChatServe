@@ -1,4 +1,6 @@
 import { createChatLoginClient } from "/auth/assets/client.js";
+import { node, button, icon, labels, gpuLabel, pill } from "./elements.js";
+import { preflightView, registrationForm, registrationReview, routeLabel } from "./deployment.js";
 import { diskSummary, driveRows, field } from "./storage.js";
 
 const auth = createChatLoginClient({ timeoutMs: 20000 });
@@ -11,40 +13,11 @@ const inventory = location.pathname.replace(/\/$/, "") === (base || servers);
 const dialog = $("dialog");
 const grid = $("#grid");
 const login = "/auth/?next=" + (inventory ? servers : tasks);
-const labels = {
-  start: "启动", stop: "停止", restart: "重启", logs: "日志", target: "切换服务器",
-  running: "运行中", stopped: "已停止", starting: "启动中", stopping: "停止中",
-  unknown: "状态未知", failed: "异常"
-};
 const pageTitle = inventory ? "服务器状态" : "服务任务";
 const categories = inventory ? ["全部", "在线", "待核实", "有 GPU"] : ["全部", "运行中", "已停止", "其他"];
 let rows = [], selected = 0, observed, loading = false, busy = false, stale = false;
 let loaded = false, lastErrors = [], poll;
 let snapshot = null;
-
-function node(tag, cls, ...children) {
-  const el = document.createElement(tag);
-  if (cls) el.className = cls;
-  el.append(...children);
-  return el;
-}
-
-function icon(name) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  const use = document.createElementNS(svg.namespaceURI, "use");
-  use.setAttribute("href", "#i-" + name);
-  svg.append(use);
-  svg.classList.add("icon");
-  svg.setAttribute("aria-hidden", "true");
-  return svg;
-}
-
-function button(text, act, cls = "", symbol = "") {
-  const el = node("button", cls, text);
-  if (symbol) el.prepend(icon(symbol));
-  el.addEventListener("click", act);
-  return el;
-}
 
 function info(el, value) {
   el.textContent = value || "";
@@ -90,7 +63,8 @@ function openDialog(title, cls = "") {
   dialog.className = cls;
   $("#body").replaceChildren();
   $("#buttons").replaceChildren();
-  dialog.showModal();
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
 }
 
 function readLogs(row) {
@@ -121,15 +95,18 @@ function readLogs(row) {
   read();
 }
 
-function hostLink(host) {
-  const link = node("a", "host", host, icon("link"));
-  link.href = servers + "#" + encodeURIComponent(host);
-  link.title = "查看 " + host + " 服务器状态";
-  return link;
+function resourceHost(target) {
+  // A target alias may identify a card rather than a machine. GPUStack can
+  // instead use an intermediary controller, so prefer an exact display name.
+  const matches = name => snapshot?.servers.some(s => s.display_name.toLowerCase() === name.toLowerCase());
+  return !matches(target.host) && target.node && matches(target.node) ? target.node : target.host;
 }
 
-function gpuLabel(ids) {
-  return ids?.length ? "GPU " + ids.map(x => "#" + x).join(" · ") : "未指定 GPU";
+function hostLink(host, machine = host) {
+  const link = node("a", "host", host, icon("link"));
+  link.href = servers + "#" + encodeURIComponent(machine);
+  link.title = "查看 " + machine + " 服务器状态";
+  return link;
 }
 
 // Placement hints are read-only. Only the worker can allow an operation.
@@ -173,11 +150,12 @@ function placement(row, confirm) {
     const option = new Option(item.host + (current ? "（当前）" : ""), item.host);
     option.disabled = current || !item.available;
     select.add(option);
-    const choice = node("div", "choice", hostLink(item.host),
+    const machine = resourceHost(item);
+    const choice = node("div", "choice", hostLink(item.host, machine),
       node("span", "muted", gpuLabel(item.gpus)),
       node("span", current || item.available ? "reason" : "reason caution",
         current ? "当前部署" : item.reason || (item.available ? "可切换" : "暂不可用")));
-    choice.append(gpuHint(item.host, item.gpus));
+    choice.append(gpuHint(machine, item.gpus));
     list.append(choice);
   }
   select.disabled = !switchable || !targets.some(t => t.host !== row.host && t.available);
@@ -185,8 +163,9 @@ function placement(row, confirm) {
   confirm.hidden = select.disabled;
   select.onchange = () => {
     confirm.disabled = !select.value;
-    description.textContent = select.value ?
-      row.host + " → " + select.value + "，切换后需手动启动任务。" : "";
+    const item = targets.find(t => t.host === select.value);
+    description.textContent = item ?
+      row.host + " → " + item.host + " · " + routeLabel(item.route) + "。切换后需手动启动任务，不改变流量。" : "";
   };
   $("#body").append(node("p", "", !switchable ? "请先确认任务已停止，再切换部署服务器。" :
     select.disabled ? "当前没有其他可用的部署服务器。" : "切换只会修改任务的部署目标。"),
@@ -194,12 +173,20 @@ function placement(row, confirm) {
   return select;
 }
 
-function confirmAction(row, action) {
+function confirmAction(row, action, choice = null) {
   if (busy || stale) return;
   openDialog(labels[action] + " · " + row.name);
   const target = action === "target";
   const confirm = button("确认" + labels[action], submit, action === "stop" ? "danger" : "primary");
-  const select = target ? placement(row, confirm) : null;
+  const select = target && !choice ? placement(row, confirm) : null;
+  if (choice) {
+    $("#body").append(node("p", "", node("strong", "", row.host + " → " + choice.host)),
+      node("p", "muted", "只更新部署目标，不启动服务或切换流量。"));
+    if (choice.route !== "verified") {
+      $("#body").append(node("p", "caution", choice.route === "local" ?
+        "此目标仅限本机访问。" : "此目标的调用入口尚未确认。"));
+    }
+  }
   if (!target) {
     $("#body").append(node("p", "", "将在 " + row.host + " 上" + labels[action] + "此任务。"),
       node("p", "muted", [row.manager, gpuLabel(row.gpus)].join("  ·  ")));
@@ -226,42 +213,102 @@ function confirmAction(row, action) {
       $("#notice").scrollIntoView({ block: "nearest" });
       return;
     }
-    busy = true;
-    grid.inert = true;
-    confirm.disabled = true;
-    cancel.disabled = true;
-    $("#close").disabled = true;
-    $("#refresh").disabled = true;
-    $("#logout").disabled = true;
     if (select) select.disabled = true;
-    confirm.textContent = "正在提交…";
-    const message = $("#notice");
-    const prefix = row.name + " · " + labels[action] + "　";
-    try {
+    await mutate(confirm, cancel, row.name + " · " + labels[action], () => {
       const body = { request_id: crypto.randomUUID(), expected_host: row.host };
-      if (select) body.host = select.value;
+      if (target) body.host = choice ? choice.host : select.value;
       if (ack) body.acknowledge_interruption = true;
-      const result = await api(endpoint(row, action), body);
-      message.className = "message ok";
-      info(message, prefix + (result.message || "请求已提交，正在重新读取状态。"));
-    } catch (e) {
-      message.className = "message warn";
-      info(message, prefix + errorMessage(e) +
-        (e.name === "OperatorError" ? "" : " 操作结果未知，请先核对状态，勿重复提交。"));
-    } finally {
-      busy = false;
-      $("#close").disabled = false;
-      $("#logout").disabled = false;
-      dialog.close();
-      message.scrollIntoView({ block: "nearest" });
-      await load();
-      grid.inert = false;
-    }
+      return api(endpoint(row, action), body);
+    });
   }
 }
 
-function pill(text, tone) {
-  return node("span", "pill " + tone, text);
+async function mutate(confirm, cancel, prefix, send) {
+  if (busy || confirm.disabled) return;
+  busy = true;
+  grid.inert = true;
+  confirm.disabled = cancel.disabled = true;
+  $("#close").disabled = $("#refresh").disabled = $("#logout").disabled = true;
+  confirm.textContent = "正在提交…";
+  const message = $("#notice");
+  try {
+    const result = await send();
+    message.className = "message ok";
+    info(message, prefix + "　" + (result.message || "请求已提交，正在重新读取状态。"));
+  } catch (e) {
+    message.className = "message warn";
+    info(message, prefix + "　" + errorMessage(e) +
+      (e.name === "OperatorError" ? "" : " 操作结果未知，请先核对状态，勿重复提交。"));
+  } finally {
+    busy = false;
+    $("#close").disabled = $("#logout").disabled = false;
+    dialog.close();
+    message.scrollIntoView({ block: "nearest" });
+    await load();
+    grid.inert = false;
+  }
+}
+
+async function inspectDeployment(row) {
+  if (base || busy || stale) return;
+  const title = row ? "部署预检 · " + row.name : "注册服务";
+  openDialog(title, "wide deployment");
+  const panel = node("div", "deployment-view", "正在查询受信节点…");
+  $("#body").append(panel);
+  const retry = button("重新检查", () => inspectDeployment(row), "", "refresh");
+  const footer = $("#buttons");
+  try {
+    const data = await api(row ? endpoint(row, "preflight") : "/api/registration");
+    if (!panel.isConnected || !dialog.open) return;
+    if (row) {
+      const current = data.current === row.host && rows.includes(row);
+      panel.replaceChildren(preflightView(data, current ? item => confirmAction(row, "target", item) : null));
+      footer.append(node("span", "muted", "检查于 " + stamp(data.observed_at)), retry);
+    } else {
+      register(data, panel, footer, retry);
+    }
+  } catch (e) {
+    if (!panel.isConnected || !dialog.open) return;
+    panel.replaceChildren(node("p", "caution", errorMessage(e)));
+    footer.append(retry);
+  }
+}
+
+function register(data, panel, footer, retry) {
+  const form = registrationForm(data, rows);
+  const preview = button("预览注册", validate, "primary");
+  const warning = node("p", "caution");
+  warning.setAttribute("role", "alert");
+  function edit() {
+    panel.replaceChildren(form.view);
+    footer.replaceChildren(retry);
+    if (form.read) footer.replaceChildren(warning, preview);
+  }
+  edit();
+
+  async function validate() {
+    const spec = form.read();
+    if (!spec) return;
+    warning.textContent = "";
+    form.view.inert = preview.disabled = true;
+    preview.textContent = "正在校验…";
+    try {
+      const result = await api("/api/registration", { spec, apply: false });
+      if (!panel.isConnected || !dialog.open) return;
+      panel.replaceChildren(registrationReview(spec, result));
+      $("#body").scrollTop = 0;
+      const back = button("返回修改", edit);
+      const confirm = button("确认注册", () => mutate(confirm, back, "注册服务",
+        () => api("/api/registration", { spec, apply: true })), "primary");
+      footer.replaceChildren(back, confirm);
+      back.focus();
+    } catch (e) {
+      warning.textContent = errorMessage(e);
+    } finally {
+      form.view.inert = preview.disabled = false;
+      preview.textContent = "预览注册";
+    }
+  }
 }
 
 function taskCard(r) {
@@ -271,15 +318,18 @@ function taskCard(r) {
   const state = stale ? "unknown" : r.state;
   const identity = node("div", "identity", node("h2", "", r.name), node("small", "mono", r.id));
   card.append(node("div", "head", identity, pill(labels[state] || labels.unknown, tone[state] || "warn")));
-  const resource = node("div", "resource", icon("node"), hostLink(r.host));
+  const machine = resourceHost(r.targets?.find(t => t.host === r.host) || r);
+  const resource = node("div", "resource", icon("node"), hostLink(r.host, machine));
   if (r.gpus?.length) resource.append(node("span", "gpu", gpuLabel(r.gpus)));
   if (!base) {
     const move = button("切换", () => confirmAction(r, "target"), "switch", "move");
     move.disabled = stale || !r.targets?.length;
     move.setAttribute("aria-label", "切换部署服务器");
-    resource.append(move);
+    const check = button("部署预检", () => inspectDeployment(r), "link");
+    check.disabled = stale;
+    resource.append(node("span", "deploy-tools", check, move));
   }
-  resource.append(gpuHint(r.host, r.gpus));
+  resource.append(gpuHint(machine, r.gpus));
   card.append(resource);
   if (r.checkpoint) {
     const path = node("span", "path", r.checkpoint);
@@ -521,6 +571,7 @@ async function load() {
   loading = true;
   clearTimeout(poll);
   $("#refresh").disabled = true;
+  if (addService) addService.disabled = true;
   grid.setAttribute("aria-busy", "true");
   try {
     const session = await auth.session();
@@ -552,6 +603,7 @@ async function load() {
   } finally {
     loading = false;
     $("#refresh").disabled = busy;
+    if (addService) addService.disabled = stale || busy;
     grid.setAttribute("aria-busy", "false");
     render();
     if (!loaded && !stale) locate();
@@ -589,6 +641,8 @@ categories.forEach((label, i) => {
 });
 $("#host").onchange = render;
 $("#query").oninput = render;
+const addService = !inventory && !base ? button("注册服务", () => inspectDeployment(null), "primary", "add") : null;
+if (addService) $("#refresh").before(addService);
 $("#refresh").onclick = load;
 $("#close").onclick = () => dialog.close();
 dialog.oncancel = e => { if (busy) e.preventDefault(); };

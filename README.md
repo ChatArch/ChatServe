@@ -25,6 +25,8 @@ ChatServe 用任务卡片管理已登记的多机服务。支持查看日志、�
 
 从 PyPI 安装 ChatServe。复用 ChatGlance 账号时，请在同一个 Python 环境中执行 `pip install "chatserve[glance]"`。先登记节点，再用 `chatserve status` 核对，最后运行 `chatserve web`。
 
+独立管理页的**注册服务**可将多个节点已授权的实例绑定到同一任务。打开**部署预检**，比较实时 GPU、环境依赖和调用入口，核对建议后再保存目标。选址不会启动服务或切换流量。详见[登记与选机示例](docs/index.md)。
+
 ## 快速开始
 
 ```bash
@@ -55,7 +57,11 @@ chatserve
 ├── --version  # Show the version and exit.
 ├── --tree  # Print the registered CLI tree and exit.
 ├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.
+├── discover [--home HOME]  # List allowed node services and their task bindings.
 ├── hello [NAME] [--interactive]  # Print a greeting; text output only, with no persistent side effects.
+├── preflight <TASK> [--home HOME]  # Check live deployment targets and recommend a host without making changes.
+├── register <SPEC> [--apply] [--home HOME]  # Preview or save a JSON task definition from a file or stdin.
+├── select <TASK> [--target TARGET] [--expected-host EXPECTED-HOST] [--home HOME]  # Recheck and select a stopped task's target without starting it.
 ├── status [--home HOME]  # Read registered service states as JSON.
 └── web [--home HOME] [--port PORT]  # Serve the registered fleet console on loopback.
 ```

@@ -1,7 +1,6 @@
 """ChatLogin-protected Web console. All state-changing endpoints are same-origin."""
 from __future__ import annotations
 
-import json
 from html import escape
 from pathlib import Path
 from string import Template
@@ -18,6 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.routing import Host, Router
 
 from .fleet import Fleet, Refused
+from .registration import discover, loads_unique, register
 
 ASSETS = Path(__file__).parent / "static"
 
@@ -121,18 +121,57 @@ def _site(auth: FastAPIAuth, fleet: Fleet, home: Path, *, operator: str | None =
         except (OSError, ValueError, TypeError, KeyError):
             return JSONResponse({"error": "服务器快照暂不可用"}, status_code=503)
 
+    def live():
+        nonlocal fleet
+        fleet = fleet.refreshed()
+        return fleet
+
     @app.get("/api/services")
     async def services(request: Request):
         await reader(request)
-        return await run_in_threadpool(fleet.statuses)
+        return await run_in_threadpool(live().statuses)
 
     @app.get("/api/services/{key}/logs")
     async def logs(request: Request, key: str):
         principal = await reader(request)
-        return await run_in_threadpool(fleet.invoke, key, "logs", actor=principal.user_id)
+        return await run_in_threadpool(live().invoke, key, "logs", actor=principal.user_id)
 
     if mounted:
         return app
+
+    @app.get("/api/registration")
+    async def candidates(request: Request):
+        await reader(request)
+        return await run_in_threadpool(discover, live())
+
+    @app.get("/api/services/{key}/preflight")
+    async def preflight(request: Request, key: str):
+        await reader(request)
+        return await run_in_threadpool(live().preflight, key)
+
+    async def body_json(request, limit):
+        if request.headers.get("content-type", "").split(";")[0] != "application/json":
+            raise HTTPException(415)
+        raw = bytearray()
+        async for part in request.stream():
+            if len(raw) + len(part) > limit:
+                raise HTTPException(413)
+            raw.extend(part)
+        try:
+            return loads_unique(bytes(raw))
+        except ValueError:
+            raise HTTPException(400) from None
+
+    @app.post("/api/registration")
+    async def registration(request: Request):
+        principal = await auth.csrf_user(request)
+        if principal.role is not Role.ADMIN:
+            raise HTTPException(403)
+        body = await body_json(request, 65536)
+        if body.keys() != {"spec", "apply"} or type(body["apply"]) is not bool:
+            raise HTTPException(400)
+        return await run_in_threadpool(register, live(), body["spec"], apply=body["apply"],
+                                       actor=principal.user_id)
 
     @app.post("/api/services/{key}/{action}")
     async def operate(request: Request, key: str, action: str):
@@ -141,19 +180,7 @@ def _site(auth: FastAPIAuth, fleet: Fleet, home: Path, *, operator: str | None =
             raise HTTPException(403)
         if action not in ("start", "stop", "restart", "target"):
             raise HTTPException(404)
-        if request.headers.get("content-type", "").split(";")[0] != "application/json":
-            raise HTTPException(415)
-        raw = bytearray()
-        async for part in request.stream():
-            if len(raw) + len(part) > 1024:
-                raise HTTPException(413)
-            raw.extend(part)
-        try:
-            body = json.loads(raw)
-        except ValueError:
-            raise HTTPException(400) from None
-        if not isinstance(body, dict):
-            raise HTTPException(400)
+        body = await body_json(request, 1024)
         ack = body.pop("acknowledge_interruption", False)
         if type(ack) is not bool or (ack and action not in ("stop", "restart")):
             raise HTTPException(400)
@@ -163,7 +190,7 @@ def _site(auth: FastAPIAuth, fleet: Fleet, home: Path, *, operator: str | None =
         if (body.keys() != fields or
                 any(not isinstance(v, str) or not 1 <= len(v) <= 96 for v in body.values())):
             raise HTTPException(400)
-        return await run_in_threadpool(fleet.invoke, key, action, actor=principal.user_id,
+        return await run_in_threadpool(live().invoke, key, action, actor=principal.user_id,
                                        acknowledge_interruption=ack, **body)
 
     return app

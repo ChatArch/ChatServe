@@ -25,6 +25,8 @@ Use `chatserve.integration.create_module` to mount a read-only dashboard at `/se
 
 Install ChatServe from PyPI. To reuse a ChatGlance account, run `pip install "chatserve[glance]"` in the same Python environment. Register nodes, verify them with `chatserve status`, then run `chatserve web`.
 
+On the standalone console, use **Register service** to bind a task to one or more approved node services. **Deployment preflight** compares current GPU availability, prerequisites and route declarations. Review the recommendation before saving a new target. Selection never starts a service or switches traffic. See [registration and placement](docs/index.en.md) for the JSON contract.
+
 ## Quick Start
 
 ```bash
@@ -55,7 +57,11 @@ chatserve
 ├── --version  # Show the version and exit.
 ├── --tree  # Print the registered CLI tree and exit.
 ├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.
+├── discover [--home HOME]  # List allowed node services and their task bindings.
 ├── hello [NAME] [--interactive]  # Print a greeting; text output only, with no persistent side effects.
+├── preflight <TASK> [--home HOME]  # Check live deployment targets and recommend a host without making changes.
+├── register <SPEC> [--apply] [--home HOME]  # Preview or save a JSON task definition from a file or stdin.
+├── select <TASK> [--target TARGET] [--expected-host EXPECTED-HOST] [--home HOME]  # Recheck and select a stopped task's target without starting it.
 ├── status [--home HOME]  # Read registered service states as JSON.
 └── web [--home HOME] [--port PORT]  # Serve the registered fleet console on loopback.
 ```

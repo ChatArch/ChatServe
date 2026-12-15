@@ -225,3 +225,19 @@ def test_logs_bounded_and_redacted(tmp_path):
     assert len(logs.splitlines()) == 100
     assert all(s not in logs for s in private) and "earliest" not in logs and "private" not in logs
     assert "status ok" in logs
+
+
+def test_pending_unit_sharing_a_gpu_blocks_start_before_memory_is_allocated(path, unit, monkeypatch):
+    unit["gpus"] = [0]
+    peer = dict(unit, id="peer", unit="peer.service")
+    path.write_text(json.dumps({"services": [unit, peer]}))
+    monkeypatch.setattr(node, "gpu_usage", lambda: {0: (1, [], 10000, 9999)})
+    monkeypatch.setattr(node, "systemd", lambda s: ("starting" if s["id"] == "peer" else "stopped", {}))
+    row, _ = node.dispatch({"action": "list"}, path)["services"]
+    assert not row["can_start"] and "start" not in row["actions"]
+    assert any(c["key"] == "peer" for c in row["checks"])
+    monkeypatch.setattr(node, "change", lambda *a: pytest.fail("two starts on one GPU"))
+    for action in ("start", "restart"):
+        with pytest.raises(node.Refused, match="同卡"):
+            node.dispatch({"action": action, "id": "sample", "request_id": str(uuid.uuid4())}, path)
+    assert node.gpu_block(unit, {0: (0, [], 1000, 0)})

@@ -316,3 +316,57 @@ th { background: #f2f5f8; color: #58687b; font-weight: 550 }
   .workbench :is(.warn, .caution) { color: #f4cd88; --tint: #483823 }
   @media (max-width: 650px) { .workbench tr { background: var(--soft) } }
 }
+
+/* Standalone task placement and trusted node registration. */
+.title-controls, .deploy-tools, .plan-row, .plan-toggle, .plan-actions {
+  display: flex; align-items: center; gap: 8px;
+}
+.deploy-tools { margin-left: auto; gap: 4px }
+.deploy-tools .link { color: var(--accent); font-weight: 600 }
+dialog.deployment[open] { display: flex; flex-direction: column; width: min(720px, 94vw); max-height: 90dvh }
+.deployment #body { overflow-y: auto; min-height: 0; overflow-wrap: anywhere }
+.deployment #buttons { padding-top: 16px; border-top: 1px solid var(--line) }
+.deployment [role=alert] { margin-right: auto; overflow-wrap: anywhere; font-size: 13px }
+.deployment [role=alert]:empty { display: none }
+.plan-summary { padding: 14px 16px; background: #eff5fa; border-radius: 9px; margin-bottom: 12px }
+.plan-summary strong { font-size: 16px }
+.plan-summary p, .plan-summary small, .plan-target p, .deployment form > p { display: block; margin-top: 4px }
+.plan-target { border: 1px solid var(--line); padding: 13px 15px; border-radius: 10px; margin-top: 10px }
+.plan-target:has(input[type=checkbox]:checked), .plan-target:has(.primary) { border-color: #6db6a9 }
+.plan-target summary { cursor: pointer; color: #16628b; font-size: 13px; margin-top: 6px }
+.plan-row { flex-wrap: wrap }
+.plan-row button { margin-left: auto; white-space: normal; overflow-wrap: anywhere }
+.plan-row strong { font-size: 15px }
+details .plan-row { font-size: 13px; margin-top: 6px; align-items: baseline; flex-wrap: nowrap }
+details .pill { font-size: 11px; padding: 2px 7px }
+.deployment fieldset { padding: 0; min-width: 0; border: 0; margin: 12px 0 0 }
+.plan-fields { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.plan-target .plan-fields { grid-template-columns: minmax(0, 1fr) 84px 142px auto }
+.plan-field { display: grid; gap: 4px; min-width: 0; color: var(--muted); font-size: 13px }
+.plan-field input, #body .plan-field select {
+  height: 39px; width: 100%; border-radius: 8px; border: 1px solid #cbd7e0; padding: 6px 9px;
+  color: var(--ink); background: white; font-size: 14px;
+}
+.plan-field input:focus-visible { outline: 3px solid #3a9ad4; outline-offset: 2px }
+.plan-actions { flex-wrap: wrap; gap: 12px 22px }
+.plan-actions legend { padding: 7px 0; font-size: 15px; font-weight: 600 }
+.plan-toggle { cursor: pointer }
+.plan-fields .plan-toggle { margin-top: 24px }
+.plan-toggle input { width: 17px; height: 17px; flex: none; margin: 0; accent-color: var(--accent) }
+.plan-toggle:has(:disabled) { color: var(--muted); cursor: not-allowed }
+@media (max-width: 650px) {
+  .title-controls { gap: 5px }
+  .title-controls button, .title-controls #refresh { padding: 7px 9px }
+  .title-controls button:not(#refresh) .icon { display: none }
+  .deployment #body { padding: 13px }
+  .deployment #buttons { padding: 12px 14px }
+  .plan-target, .plan-summary { padding: 11px }
+  .plan-fields { grid-template-columns: minmax(0, 1fr); gap: 8px }
+  .plan-target .plan-fields { grid-template-columns: minmax(0, 1fr) 80px }
+  .plan-field input, #body .plan-field select { font-size: 16px }
+  .plan-fields .plan-toggle { font-size: 13px; gap: 4px }
+  .plan-actions { gap: 9px 13px }
+}
+@media (max-width: 360px) {
+  .title-controls #refresh .icon { display: none }
+}
