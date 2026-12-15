@@ -161,3 +161,41 @@ def test_standalone_routes_and_local_write_lock(setup):
     fleet.invoke("inference", "start", actor="test", expected_host="one", request_id=str(uuid4()))
     assert sum(request["action"] == "start" for _, request in calls) == 1
     other.invoke("inference", "start", actor="test", expected_host="one", request_id=str(uuid4()))
+
+
+def test_registration_api_auth_preview_refresh_and_preflight(tmp_path, monkeypatch):
+    registry = {"nodes": {"one": dict(host="one", user="test", port=22, key="key")}, "tasks": {}}
+    path = tmp_path / "chatserve/nodes.json"
+    path.parent.mkdir()
+    path.write_text(json.dumps(registry))
+
+    def fake(directory, node, request):
+        assert request == {"action": "list"}
+        return {"services": [dict(id="worker", state="stopped", actions=["start", "logs"])]}
+
+    fleet = Fleet.load(tmp_path)
+    fleet.transport = fake
+    app = create_app(home=tmp_path, origins=[ORIGIN], username="operator", fleet=fleet,
+                     password_hash=bcrypt.hashpw(b"example", bcrypt.gensalt(4)).decode())
+    api = "/api/registration"
+    preflight = "/api/services/test/preflight"
+    spec = dict(id="test", name="Test", targets={"one": dict(node="one", id="worker")},
+                default="one", actions=["start"])
+    with TestClient(app, base_url=ORIGIN) as client:
+        assert client.get(api).status_code == client.get(preflight).status_code == 401
+        login(client)
+        assert client.get(api).json()["entries"][0]["assigned"] == ""
+        preview = dict(spec=spec, apply=False)
+        assert client.post(api, json=preview, headers={"X-CSRF-Token": "bad"}).status_code == 403
+        assert client.post(api, json=preview, headers={"Origin": "https://else.example.org"}).status_code == 403
+        assert client.post(api, json=dict(preview, apply="false")).status_code == 400
+        assert client.post(api, content=b'{"apply":false,"apply":true,"spec":{}}',
+                           headers={"Content-Type": "application/json"}).status_code == 400
+        assert client.post(api, json=dict(preview, more="." * 65536)).status_code == 413
+        assert client.post(api, json=preview).json()["applied"] is False
+        assert json.loads(path.read_text()) == registry
+        assert client.post(api, json=dict(preview, apply=True)).json()["applied"] is True
+        assert client.get(api).json()["entries"][0]["assigned"] == "test"
+        assert client.get(preflight).json()["recommended"] == "one"
+        assert client.get("/api/services").json()["services"][0]["id"] == "test"
+        assert client.post(api, json=dict(preview, apply=True)).status_code == 409

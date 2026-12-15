@@ -39,7 +39,11 @@ def test_tree_options_render_registered_full_and_brief_surfaces():
 ├── --version  # Show the version and exit.
 ├── --tree  # Print the registered CLI tree and exit.
 ├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.
+├── discover [--home HOME]  # List allowed node services and their task bindings.
 ├── hello [NAME] [--interactive]  # Print a greeting; text output only, with no persistent side effects.
+├── preflight <TASK> [--home HOME]  # Check live deployment targets and recommend a host without making changes.
+├── register <SPEC> [--apply] [--home HOME]  # Preview or save a JSON task definition from a file or stdin.
+├── select <TASK> [--target TARGET] [--expected-host EXPECTED-HOST] [--home HOME]  # Recheck and select a stopped task's target without starting it.
 ├── status [--home HOME]  # Read registered service states as JSON.
 └── web [--home HOME] [--port PORT]  # Serve the registered fleet console on loopback.
 """
@@ -48,7 +52,11 @@ def test_tree_options_render_registered_full_and_brief_surfaces():
 ├── --version  # Show the version and exit.
 ├── --tree  # Print the registered CLI tree and exit.
 ├── --tree-brief  # Print the registered CLI tree without parameter signatures and exit.
+├── discover  # List allowed node services and their task bindings.
 ├── hello  # Print a greeting; text output only, with no persistent side effects.
+├── preflight  # Check live deployment targets and recommend a host without making changes.
+├── register  # Preview or save a JSON task definition from a file or stdin.
+├── select  # Recheck and select a stopped task's target without starting it.
 ├── status  # Read registered service states as JSON.
 └── web  # Serve the registered fleet console on loopback.
 """

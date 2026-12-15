@@ -146,6 +146,8 @@ def gpu_block(item, stats, owned=None):
         if i not in stats:
             return f"GPU {i} 状态未确认"
         memory, pids = stats[i][:2]
+        if len(stats[i]) >= 4 and stats[i][3] == 0 and not owned:
+            return f"GPU {i} 无可用显存"
         if minimum:
             if len(stats[i]) < 3 or stats[i][2] is None:
                 return f"GPU {i} 总显存未确认"
@@ -410,6 +412,20 @@ def logs(item):
     return "\n".join(safe)[-24000:]
 
 
+def check_peers(item, registry):
+    """A submitted unit may be starting before memory usage becomes visible."""
+    for peer in registry.values():
+        if peer["id"] == item["id"] or not set(item.get("gpus", ())).intersection(peer.get("gpus", ())):
+            continue
+        # Check the unit or session directly. Port ownership may legitimately
+        # point to the current service when a peer uses the same listener.
+        if peer["manager"] == "systemd-user":
+            idle = systemd(peer)[0] in ("stopped", "failed")
+        else:
+            idle = pane(peer) is None
+        check(idle, "同卡任务尚未停止，请稍后重试")
+
+
 def dispatch(request, path):
     check(isinstance(request, dict) and set(request) <= {"action", "id", "request_id"}, "请求格式无效")
     action = request.get("action")
@@ -422,7 +438,15 @@ def dispatch(request, path):
                 stats = gpu_usage()
             except (Refused, *ERRORS):
                 pass  # Missing card status must never enable a GPU start.
-        return {"ok": True, "services": [describe(item, stats) for item in registry.values()]}
+        rows = [describe(item, stats) for item in registry.values()]
+        claimed = {i for row in rows if row["state"] in ("running", "starting", "stopping")
+                   for i in row["gpus"]}
+        for row in rows:
+            if row["can_start"] and claimed.intersection(row["gpus"]):
+                row.update(can_start=False, detail="同卡任务尚未停止")
+                row["actions"] = [a for a in row["actions"] if a not in ("start", "restart")]
+                row["checks"].append(dict(key="peer", ok=False, detail=row["detail"]))
+        return {"ok": True, "services": rows}
     item = registry.get(request.get("id"))
     check(item and action in item.get("actions", []), "未登记的服务或操作")
     if action == "logs":
@@ -442,6 +466,8 @@ def dispatch(request, path):
                                (nonce, item["id"], action))
             except sqlite3.IntegrityError:
                 raise Refused("请求已处理，请刷新后核对") from None
+        if action in ("start", "restart"):
+            check_peers(item, registry)
         return {"ok": True, "message": change(item, action)}
 
 

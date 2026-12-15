@@ -1,7 +1,7 @@
 export const labels = {
   start: "启动", stop: "停止", restart: "重启", logs: "日志", target: "切换服务器",
   running: "运行中", stopped: "已停止", starting: "启动中", stopping: "停止中",
-  unknown: "状态未知", failed: "异常"
+  unknown: "状态未知", failed: "异常", unavailable: "未部署"
 };
 
 export function node(tag, cls, ...children) {
